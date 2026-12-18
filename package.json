@@ -1,0 +1,49 @@
+{
+  "name": "dsh-model-crew",
+  "version": "2.1.0",
+  "private": true,
+  "description": "A selectable mixed-model route plus a per-conversation crew roster for the composer model menu: pick the 混合模型 row in the 混合模型 (Model crew) group — the provider group and its selectable row share the name, and the trigger then shows 混合模型 — tick models with a whole-row left-click, and the highest-priority ticked model becomes the chief that runs each request; the other ticked models are reached through the crew_list, crew_ask and crew_spawn tools. Each ticked model gets its own real reasoning-effort slider (dsh-codex-effort-slider), and the roster saves per conversation in this profile's settings.",
+  "type": "module",
+  "main": "./index.js",
+  "icon": "./icon.svg",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "README.md"
+  ],
+  "dependencies": {
+    "@deepseek-ai/schemastery": "^3.18.1"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true
+    }
+  },
+  "scripts": {
+    "test": "node test/run-all.mjs"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Herobrine-ZXY/dsh-model-crew.git"
+  },
+  "homepage": "https://github.com/Herobrine-ZXY/dsh-model-crew#readme",
+  "bugs": {
+    "url": "https://github.com/Herobrine-ZXY/dsh-model-crew/issues"
+  },
+  "author": "Herobrine-ZXY"
+}
