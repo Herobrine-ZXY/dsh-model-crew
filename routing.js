@@ -183,6 +183,7 @@ const DEFAULT_FAILOVER_CODES = Object.freeze([
   'AUTH', 'MISSING_CREDENTIAL', 'INVALID_CREDENTIAL', 'NO_CREDENTIAL_STORE',
   'RATE_LIMIT', 'MODEL_UNSUPPORTED', 'UNKNOWN_MODEL', 'MODEL_NOT_FOUND', 'NO_ADAPTER',
   'MODEL_QUEUE', 'SERVER', 'TIMEOUT', 'TRANSPORT', 'STREAM_CLOSED',
+  'EMPTY_RESPONSE', 'MALFORMED_RESPONSE', 'INVALID_RESPONSE',
   'HTTP_401', 'HTTP_402', 'HTTP_403', 'HTTP_408', 'HTTP_429',
 ])
 
@@ -190,8 +191,8 @@ const DEFAULT_FAILOVER_CODES = Object.freeze([
 const NEVER_FAILOVER_CODES = Object.freeze([
   'ABORTED', 'CONTENT_REFUSED', 'CONTENT_POLICY_BLOCKED', 'POLICY_BLOCKED',
   'INVALID_REQUEST', 'INVALID', 'CONTEXT_WINDOW_EXCEEDED', 'CONTEXT',
-  'IMAGE_OFFLOAD_REQUIRED', 'EMPTY_RESPONSE', 'INVALID_TOOL_ARGUMENTS',
-  'MALFORMED_RESPONSE', 'UNSUPPORTED_CONTENT', 'UNSUPPORTED_OPTION',
+  'IMAGE_OFFLOAD_REQUIRED', 'INVALID_TOOL_ARGUMENTS',
+  'UNSUPPORTED_CONTENT', 'UNSUPPORTED_OPTION',
   'UNSUPPORTED_REASONING_EFFORT',
 ])
 
@@ -220,9 +221,9 @@ export class FailoverPolicy {
     if (Number.isInteger(status) && (status === 401 || status === 402 || status === 403 || status === 408 || status === 429 || status >= 500)) return true
     const message = typeof failure.message === 'string' ? failure.message : ''
     if (message === '') return false
-    // Known non-failover codes never fall through even when the message
-    // happens to mention balance/quota words.
-    if (code !== '' && code !== 'UNKNOWN' && code !== 'PI_AI_ERROR') return false
+    // Non-failover codes were rejected above; any other provider-specific
+    // code may still describe a quota/limit condition, so let the message
+    // heuristic classify it.
     return this.messagePattern.test(message)
   }
 }
@@ -245,6 +246,144 @@ export function normalizeFailure(error) {
     return out
   }
   return { code: 'UNKNOWN', message: String(error) }
+}
+
+// ---------------------------------------------------------------------------
+// Garbage / provider-error replies delivered as normal assistant text
+// ---------------------------------------------------------------------------
+
+const RESPONSE_JUNK_COMMIT_CHARS = 96
+const RESPONSE_JUNK_MAX_CHARS = 800
+
+/** Replies starting like a provider error report are held until they finish. */
+const RESPONSE_JUNK_START = /^(?:[{[]|workbuddy-bridge\b|upstream\s+\d{3}|上游\s*\d{3}|usage exceeds frequency limit|使用量已超出频率限制|该账号在此模型上已确认不可用|该账号的用量已达上限|本次请求未发往上游|insufficient[_ ]?quota|quota[_ ]?(?:exceeded|exhausted)|rate[_ ]?limit|too many requests|请求失败|请求异常|请求[^\n]{0,10}(?:过多|频繁|超时|繁忙)|系统繁忙|服务繁忙|系统异常|服务异常|系统暂不可用|服务暂不可用|模型(?:当前)?(?:繁忙|暂不可用|不可用)|当前[^\n]{0,16}(?:繁忙|不可用|人数|限制|上限|超时|异常)|接口(?:异常|错误)|错误\s*[:：]|失败\s*[:：]|error\b|exception\b|抱歉[，,]?\s*(?:当前|模型|系统|服务|上游|接口|无法)|您[^\n]{0,8}(?:账号|额度|积分|请求)|账号[^\n]{0,8}(?:额度|积分|上限|限制)|人数过多|访问人数|请稍后(?:再)?试)/i
+
+/** High-precision quota/limit/error phrases from provider wrappers. */
+const RESPONSE_JUNK_STRONG = /usage exceeds frequency limit|使用量已超出频率限制|该账号在此模型上已确认不可用|该账号的用量已达上限|本次请求未发往上游|insufficient[_ ]?quota|quota[_ ]?(?:exceeded|exhausted)|credits?\s+(?:exhausted|insufficient)|积分(?:已)?耗尽|积分不足|余额不足|欠费|额度不足|too many requests|rate[_ ]?limit(?:ed| exceeded)?|频率限制|请求过于频繁|(?:额度|积分|次数|用量)[^\n]{0,12}(?:上限|用尽|耗尽|不足)|(?:^|\D)(?:6004|6008|14018|402|429)(?:\D|$)|upstream\s+\d{3}|上游\s*\d{3}/i
+
+const RESPONSE_JUNK_WEAK = /请求失败|请求异常|系统繁忙|服务繁忙|模型(?:当前)?繁忙|暂不可用|服务异常|内部错误|internal server error|temporarily unavailable|overloaded|请稍后(?:再)?试|人数过多|访问人数|不可用|超时|连接失败|网络错误/i
+
+function jsonErrorPayload(text) {
+  let parsed
+  try {
+    parsed = JSON.parse(text)
+  } catch {
+    return false
+  }
+  if (parsed === null || parsed === undefined || typeof parsed !== 'object') return false
+  if (Array.isArray(parsed)) return parsed.some(item => item !== null && typeof item === 'object' && item.error !== undefined && item.error !== null)
+  if (parsed.error !== undefined && parsed.error !== null) return true
+  if (parsed.ok === false || parsed.success === false) return true
+  const code = typeof parsed.code === 'number' ? String(parsed.code) : (typeof parsed.code === 'string' ? parsed.code : '')
+  const hasMessage = typeof parsed.message === 'string' || typeof parsed.msg === 'string' || typeof parsed.detail === 'string'
+  if (!hasMessage) return false
+  return /^(?:6004|6008|14018|402|401|403|429|5\d\d)$/.test(code)
+    || /^(?:insufficient_quota|quota_exceeded|rate_limit_exceeded|invalid_request_error|authentication_error|server_error)$/i.test(code)
+    || RESPONSE_JUNK_STRONG.test(text)
+}
+
+function failureForGarbage(text) {
+  let code = 'PROVIDER_ERROR'
+  if (/usage exceeds frequency limit|使用量已超出频率限制|该账号在此模型上已确认不可用|该账号的用量已达上限|本次请求未发往上游|insufficient[_ ]?quota|quota[_ ]?(?:exceeded|exhausted)|credits?\s+(?:exhausted|insufficient)|积分(?:已)?耗尽|积分不足|余额不足|欠费|(?:额度|积分|次数|用量)[^\n]{0,12}(?:上限|用尽|耗尽|不足)|(?:^|\D)(?:6004|6008|14018|402)(?:\D|$)/i.test(text)) {
+    code = 'QUOTA_EXCEEDED'
+  } else if (/too many requests|rate[_ ]?limit|频率限制|请求过于频繁/i.test(text)) {
+    code = 'RATE_LIMIT'
+  } else if (/unauthori[sz]ed|authentication failed|invalid[_ ]?api[_ ]?key|token[^\n]{0,20}(?:expired|invalid)/i.test(text)) {
+    code = 'AUTH'
+  }
+  const snippet = text.replace(/\s+/g, ' ').trim().slice(0, 240)
+  return {
+    junk: true,
+    failure: {
+      code,
+      message: `上游返回了错误样式的回复：${snippet}`,
+    },
+  }
+}
+
+/**
+ * Recognize a provider error delivered as an otherwise successful assistant
+ * reply (for example WorkBuddy returning its quota JSON/message as text).
+ * Only replies that begin like an error report are examined, so a normal
+ * answer that merely discusses quotas or HTTP codes is not mistaken for a
+ * failure.
+ *
+ * @param {string} rawText - visible text emitted so far.
+ * @param {{complete?: boolean}} [options] - whether the stream has ended.
+ * @returns {{junk: true, failure: {code: string, message: string}} | null}
+ */
+export function detectProviderGarbage(rawText, options = {}) {
+  const text = String(rawText || '').trim()
+  if (text === '') return null
+  const complete = options.complete === true
+  if (/^[{[]/.test(text)) {
+    if (complete) return jsonErrorPayload(text) ? failureForGarbage(text) : null
+    // Known error envelopes are unambiguous even before the stream ends.
+    if (/^\{\s*"error"\s*:/.test(text) && /"(?:message|msg|code|type)"\s*:/.test(text)) return failureForGarbage(text)
+    if (/^\{\s*"code"\s*:\s*"?\s*(?:6004|6008|14018|402|401|403|429)\b/.test(text)) return failureForGarbage(text)
+    return null
+  }
+  if (!RESPONSE_JUNK_START.test(text)) return null
+  if (!complete) {
+    // Fast path for the exact bridge/upstream wrappers we have seen.
+    if (/^(?:workbuddy-bridge\b|upstream\s+\d{3}|上游\s*\d{3})/i.test(text) && RESPONSE_JUNK_STRONG.test(text)) return failureForGarbage(text)
+    if (/^(?:usage exceeds frequency limit|使用量已超出频率限制|该账号在此模型上已确认不可用)/i.test(text)) return failureForGarbage(text)
+    return null
+  }
+  if (RESPONSE_JUNK_STRONG.test(text) && text.length <= RESPONSE_JUNK_MAX_CHARS) return failureForGarbage(text)
+  if (RESPONSE_JUNK_WEAK.test(text) && text.length <= 160) return failureForGarbage(text)
+  return null
+}
+
+/**
+ * Buffers the leading chunks of one attempt just long enough to see whether
+ * the provider is delivering an error report as normal text. A normal reply
+ * commits after a short prefix; a reply that starts like an error is held
+ * until finish so the router can still fail over without showing the junk.
+ */
+export class ResponseGuard {
+  constructor(options = {}) {
+    this.commitAt = Number.isFinite(options.commitAt) ? options.commitAt : RESPONSE_JUNK_COMMIT_CHARS
+    this.text = ''
+    this.reasoning = ''
+    this.toolCall = false
+  }
+
+  feed(chunk) {
+    if (chunk === null || chunk === undefined || typeof chunk !== 'object') return
+    if (chunk.type === 'text-delta' && typeof chunk.text === 'string') {
+      this.text += chunk.text
+    } else if (chunk.type === 'reasoning-delta' && typeof chunk.text === 'string') {
+      this.reasoning += chunk.text
+    } else if (chunk.type === 'tool-call-delta'
+      || (chunk.type === 'block-start' && chunk.blockType === 'tool-call')
+      || (chunk.type === 'block-end' && chunk.block && chunk.block.type === 'tool-call')) {
+      this.toolCall = true
+    }
+  }
+
+  get length() {
+    return this.text.length + this.reasoning.length
+  }
+
+  get structured() {
+    return /^\s*[{[]/.test(this.text)
+  }
+
+  get suspicious() {
+    const trimmed = this.text.trimStart()
+    return trimmed !== '' && RESPONSE_JUNK_START.test(trimmed)
+  }
+
+  shouldCommit() {
+    if (this.toolCall) return true
+    if (this.structured || this.suspicious) return false
+    return this.length >= this.commitAt
+  }
+
+  detect(complete = false) {
+    return detectProviderGarbage(this.text, { complete })
+  }
 }
 
 function cooldownOf(failure, now, defaultCooldownMs) {
@@ -678,25 +817,54 @@ export class ModelRouter {
         }
         throw error
       }
-      let yieldedAny = false
+      let emitted = false
       let retryNext = false
+      const guard = new ResponseGuard()
+      const probe = []
       const held = []
       const flushHeld = function* () {
         while (held.length > 0) yield held.shift()
       }
+      const rejectAttempt = junk => {
+        const failure = junk.failure
+        this.recordFailure(plan.variantKey, candidate, failure)
+        this.log('warn', `模型路由：${plan.variantName} 在 ${candidate.provider}/${candidate.model} 返回了错误样式的内容（${failure.code}: ${failure.message}），${index < candidates.length - 1 ? '切换到下一个提供商' : '没有其它可回退的提供商'}`)
+        lastErrorChunk = { type: 'finish', reason: { kind: 'error', failure } }
+        retryNext = true
+      }
+      const commit = function* () {
+        emitted = true
+        for (const buffered of probe) yield buffered
+        probe.length = 0
+      }
       try {
         for await (const chunk of iterable) {
           const type = chunk !== null && chunk !== undefined && typeof chunk === 'object' ? chunk.type : undefined
+          const abortedSignal = signal !== undefined && signal !== null && signal.aborted === true
           if (type === 'usage') {
             // Usage arrives just before the terminal finish chunk; hold it so
             // an error finish can still fail over without leaking usage from
             // the failed attempt.
-            held.push(chunk)
+            if (emitted) held.push(chunk)
+            else probe.push(chunk)
+            continue
+          }
+          if (!emitted && type !== 'finish') {
+            probe.push(chunk)
+            guard.feed(chunk)
+            if (abortedSignal) {
+              if (guard.shouldCommit()) yield* commit()
+              continue
+            }
+            const junk = guard.detect(false)
+            if (junk !== null) {
+              rejectAttempt(junk)
+              break
+            }
+            if (guard.shouldCommit()) yield* commit()
             continue
           }
           if (type !== 'finish') {
-            yieldedAny = true
-            yield* flushHeld()
             yield chunk
             continue
           }
@@ -705,15 +873,39 @@ export class ModelRouter {
             ? (reason.failure ?? {})
             : undefined
           const aborted = (reason !== null && reason !== undefined && typeof reason === 'object' && reason.kind === 'aborted')
-            || (signal !== undefined && signal !== null && signal.aborted === true)
-          if (failure !== undefined && !yieldedAny && !aborted && index < candidates.length - 1 && this.policy.shouldFailover(failure)) {
-            this.recordFailure(plan.variantKey, candidate, failure)
-            this.log('warn', `模型路由：${plan.variantName} 在 ${candidate.provider}/${candidate.model} 失败（${failure.code || 'error'}: ${failure.message || ''}），切换到下一个提供商`)
-            lastErrorChunk = chunk
-            retryNext = true
-            break
+            || abortedSignal
+          if (failure !== undefined) {
+            if (!emitted && !aborted && index < candidates.length - 1 && this.policy.shouldFailover(failure)) {
+              this.recordFailure(plan.variantKey, candidate, failure)
+              this.log('warn', `模型路由：${plan.variantName} 在 ${candidate.provider}/${candidate.model} 失败（${failure.code || 'error'}: ${failure.message || ''}），切换到下一个提供商`)
+              lastErrorChunk = chunk
+              retryNext = true
+              break
+            }
+            if (!emitted) {
+              emitted = true
+              for (const buffered of probe) yield buffered
+              probe.length = 0
+            }
+            yield* flushHeld()
+            yield chunk
+            return
           }
-          if (failure === undefined && !aborted) this.health.recordSuccess(plan.variantKey, candidate.provider)
+          // Successful (or aborted) finish. If nothing was emitted yet, inspect
+          // the complete leading text for a provider error disguised as prose.
+          if (!emitted && !aborted) {
+            const junk = guard.detect(true)
+            if (junk !== null) {
+              rejectAttempt(junk)
+              break
+            }
+          }
+          if (!emitted) {
+            emitted = true
+            for (const buffered of probe) yield buffered
+            probe.length = 0
+          }
+          if (!aborted) this.health.recordSuccess(plan.variantKey, candidate.provider)
           yield* flushHeld()
           // Replay metadata belongs to the provider that produced it. When
           // the request header still names another provider, carrying that
@@ -728,7 +920,7 @@ export class ModelRouter {
           return
         }
       } catch (error) {
-        if (!yieldedAny && !(signal !== undefined && signal !== null && signal.aborted === true) && index < candidates.length - 1) {
+        if (!emitted && !(signal !== undefined && signal !== null && signal.aborted === true) && index < candidates.length - 1) {
           const failure = normalizeFailure(error)
           if (this.policy.shouldFailover(failure)) {
             this.recordFailure(plan.variantKey, candidate, failure)
@@ -740,11 +932,18 @@ export class ModelRouter {
         throw error
       }
       if (retryNext) continue
-      if (!yieldedAny && index < candidates.length - 1 && !(signal !== undefined && signal !== null && signal.aborted === true)) {
-        const failure = { code: 'STREAM_CLOSED', message: 'stream ended without a finish chunk' }
-        this.recordFailure(plan.variantKey, candidate, failure)
-        lastErrorChunk = { type: 'finish', reason: { kind: 'error', failure } }
-        continue
+      if (!emitted) {
+        // No terminal finish arrived. Preserve a short buffered reply for the
+        // last candidate, or fail over if another provider is available.
+        if (index < candidates.length - 1 && !(signal !== undefined && signal !== null && signal.aborted === true)) {
+          const failure = { code: 'STREAM_CLOSED', message: 'stream ended without a finish chunk' }
+          this.recordFailure(plan.variantKey, candidate, failure)
+          lastErrorChunk = { type: 'finish', reason: { kind: 'error', failure } }
+          continue
+        }
+        for (const buffered of probe) yield buffered
+      } else {
+        yield* flushHeld()
       }
       return
     }

@@ -13,6 +13,8 @@ import {
   describeVariant,
   variantKeyOfName,
   normalizeFailure,
+  ResponseGuard,
+  detectProviderGarbage,
   ROUTED_MARK,
 } from '../routing.js'
 import {
@@ -94,7 +96,8 @@ check('variant naming: unknown brands still get a readable variant', () => {
 check('failover policy: quota/auth/rate-limit/server codes fall through', () => {
   const policy = new FailoverPolicy()
   for (const code of ['QUOTA', 'ACCOUNT_QUOTA', 'QUOTA_EXCEEDED', 'MODEL_QUOTA_EXCEEDED', 'ACCOUNT_RESTRICTED',
-    'AUTH', 'MISSING_CREDENTIAL', 'RATE_LIMIT', 'MODEL_QUEUE', 'SERVER', 'TIMEOUT', 'TRANSPORT', 'MODEL_NOT_FOUND', 'NO_ADAPTER']) {
+    'AUTH', 'MISSING_CREDENTIAL', 'RATE_LIMIT', 'MODEL_QUEUE', 'SERVER', 'TIMEOUT', 'TRANSPORT', 'MODEL_NOT_FOUND', 'NO_ADAPTER',
+    'EMPTY_RESPONSE', 'MALFORMED_RESPONSE', 'INVALID_RESPONSE']) {
     assert.equal(policy.shouldFailover({ code, message: '' }), true, `code ${code} must fail over`)
   }
   for (const status of [401, 402, 403, 408, 429, 500, 503]) {
@@ -106,7 +109,7 @@ check('failover policy: request/content/abort failures never fall through', () =
   const policy = new FailoverPolicy()
   for (const code of ['ABORTED', 'CONTENT_REFUSED', 'CONTENT_POLICY_BLOCKED', 'POLICY_BLOCKED',
     'INVALID_REQUEST', 'INVALID', 'CONTEXT_WINDOW_EXCEEDED', 'CONTEXT', 'IMAGE_OFFLOAD_REQUIRED',
-    'EMPTY_RESPONSE', 'INVALID_TOOL_ARGUMENTS', 'MALFORMED_RESPONSE', 'UNSUPPORTED_REASONING_EFFORT']) {
+    'INVALID_TOOL_ARGUMENTS', 'UNSUPPORTED_REASONING_EFFORT']) {
     assert.equal(policy.shouldFailover({ code, message: 'quota balance' }), false, `code ${code} must not fail over`)
   }
 })
@@ -158,6 +161,19 @@ check('provider health: provider retry-after and reset time bound the cooldown',
   assert.equal(reset, now + 10 * 60 * 1000)
   const past = health.recordFailure('v', 'p3', { code: 'QUOTA', message: 'reset at 2026-12-18T00:00:00Z' })
   assert.equal(past, now + 60000, 'a past reset falls back to the default cooldown')
+})
+
+check('provider health: WorkBuddy 6004 reset timestamps in the error text bound the cooldown', () => {
+  const now = Date.parse('2026-12-19T04:18:00Z')
+  const resetAt = Date.parse('2026-12-20T01:46:39.000Z')
+  const health = new ProviderHealth({ now: () => now, defaultCooldownMs: 60000 })
+  const until = health.recordFailure('deepseek-v4-1-flash', 'workbuddy', {
+    code: 'QUOTA_EXCEEDED',
+    message: '上游 429（code 6004）：该账号在此模型上已确认不可用（恢复时间 2026-12-20T01:46:39.000Z），本次请求未发往上游',
+  })
+  assert.equal(until, resetAt)
+  assert.equal(health.isCooling('deepseek-v4-1-flash', 'workbuddy'), true)
+  assert.equal(health.cooldownUntil('deepseek-v4-1-flash', 'workbuddy'), resetAt)
 })
 
 // ---------------------------------------------------------------------------
@@ -397,13 +413,14 @@ checkAsync('router: non-failover failure (content refusal / abort) does not swit
 
 checkAsync('router: a failure after visible output is not retried on another provider', async () => {
   const { router, calls, attempts } = makeRouterContext()
+  const partial = 'partial output '.repeat(10)
   attempts.push(() => (async function* () {
-    yield { type: 'text-delta', index: 0, text: 'partial' }
+    yield { type: 'text-delta', index: 0, text: partial }
     yield { type: 'finish', reason: { kind: 'error', failure: { code: 'SERVER', message: 'mid-stream' } } }
   })())
   const chunks = await collect(router.intercept({ provider: 'workbuddy', model: 'deepseek-v4.1-flash', messages: [] }, () => nextFrom(attempts)))
   assert.equal(calls.stream.length, 0)
-  assert.equal(chunks.filter(chunk => chunk.type === 'text-delta').map(chunk => chunk.text).join(''), 'partial')
+  assert.equal(chunks.filter(chunk => chunk.type === 'text-delta').map(chunk => chunk.text).join(''), partial)
   assert.equal(chunks[chunks.length - 1].reason.failure.code, 'SERVER')
 })
 
@@ -516,6 +533,163 @@ checkAsync('router: replay metadata is dropped only when the request ran on a fa
   const originalFinish = originalChunks[originalChunks.length - 1]
   assert.equal(originalFinish.reason.kind, 'stop')
   assert.equal(originalFinish.replayState, replay)
+})
+
+// ---------------------------------------------------------------------------
+// 5b. Error replies delivered as normal assistant text
+// ---------------------------------------------------------------------------
+
+check('garbage detection: WorkBuddy quota JSON / bridge text delivered as a reply is recognized', () => {
+  const bridgeJson = JSON.stringify({
+    error: {
+      message: 'workbuddy-bridge: upstream 429 (code 6004): usage exceeds frequency limit, reset at 2026-12-20T01:46:39.000Z',
+      type: 'insufficient_quota',
+      code: 6004,
+    },
+  })
+  const fromJson = detectProviderGarbage(bridgeJson, { complete: true })
+  assert.ok(fromJson !== null)
+  assert.equal(fromJson.failure.code, 'QUOTA_EXCEEDED')
+  const fromText = detectProviderGarbage('workbuddy-bridge: upstream 429 (code 6004): 该账号在此模型上已确认不可用', { complete: true })
+  assert.ok(fromText !== null)
+  assert.equal(fromText.failure.code, 'QUOTA_EXCEEDED')
+  const fromUpstream = detectProviderGarbage('usage exceeds frequency limit, but don\'t worry, your usage will reset at 2026-12-20 09:46:39 UTC+8', { complete: true })
+  assert.ok(fromUpstream !== null)
+  assert.equal(fromUpstream.failure.code, 'QUOTA_EXCEEDED')
+  const fromUnknown = detectProviderGarbage('{"code":6004,"msg":"usage exceeds frequency limit"}', { complete: true })
+  assert.equal(fromUnknown.failure.code, 'QUOTA_EXCEEDED')
+  const fromBusy = detectProviderGarbage('系统繁忙，请稍后再试', { complete: true })
+  assert.ok(fromBusy !== null)
+  const fromRateLimit = detectProviderGarbage('Too many requests: rate limit exceeded', { complete: true })
+  assert.ok(fromRateLimit !== null)
+  assert.equal(fromRateLimit.failure.code, 'RATE_LIMIT')
+  const fromCrowded = detectProviderGarbage('当前访问人数过多，请稍后重试', { complete: true })
+  assert.ok(fromCrowded !== null)
+  const fromRequestLimit = detectProviderGarbage('请求人数过多，请稍后再试', { complete: true })
+  assert.ok(fromRequestLimit !== null)
+})
+
+check('garbage detection: normal answers that mention quota/429 are not rejected', () => {
+  assert.equal(detectProviderGarbage('WorkBuddy 没额度时会返回 6004 usage exceeds frequency limit，所以路由会切换。', { complete: true }), null)
+  assert.equal(detectProviderGarbage('可以这样处理：先检查配额，再重试。', { complete: true }), null)
+  const longApology = '抱歉，' + '关于这个问题我可以给出一个完整的解释。'.repeat(60) + ' 其中上游可能返回 usage exceeds frequency limit，但正常回答不应因此切换提供商。'
+  assert.equal(detectProviderGarbage(longApology, { complete: true }), null)
+  assert.equal(detectProviderGarbage('{"code":"ok","msg":"done"}', { complete: true }), null)
+})
+
+check('ResponseGuard holds error-style replies until finish and commits normal replies quickly', () => {
+  // Normal text commits after the short prefix.
+  const normal = new ResponseGuard()
+  normal.feed({ type: 'text-delta', index: 0, text: '这是一个正常的回答，' })
+  assert.equal(normal.shouldCommit(), false)
+  normal.feed({ type: 'text-delta', index: 0, text: '继续输出足够长的内容。'.repeat(12) })
+  assert.equal(normal.shouldCommit(), true)
+  assert.equal(normal.detect(true), null)
+  // A tool call commits immediately.
+  const tool = new ResponseGuard()
+  tool.feed({ type: 'tool-call-delta', index: 0, id: 't', argumentsDelta: '{}' })
+  assert.equal(tool.shouldCommit(), true)
+  // JSON and error-like starts are held until finish.
+  const json = new ResponseGuard()
+  json.feed({ type: 'text-delta', index: 0, text: '{"error":{"message":"workbuddy-bridge: upstream 429 (code 6004): usage exceeds frequency limit"}}' })
+  assert.equal(json.shouldCommit(), false)
+  const early = json.detect(false)
+  assert.ok(early !== null, 'a clear JSON error envelope can be rejected before finish')
+  assert.equal(early.failure.code, 'QUOTA_EXCEEDED')
+  const busy = new ResponseGuard()
+  busy.feed({ type: 'text-delta', index: 0, text: '系统繁忙，请稍后再试' })
+  assert.equal(busy.shouldCommit(), false)
+  assert.equal(busy.detect(false), null, 'without a finish we keep holding a short suspicious reply')
+  assert.ok(busy.detect(true) !== null)
+})
+
+checkAsync('router: a provider replying with quota garbage falls over without emitting the garbage', async () => {
+  const { router, calls, attempts, logs } = makeRouterContext()
+  const junk = JSON.stringify({
+    error: {
+      message: 'workbuddy-bridge: upstream 429 (code 6004): usage exceeds frequency limit',
+      type: 'insufficient_quota',
+      code: 6004,
+    },
+  })
+  attempts.push(
+    () => (async function* () {
+      yield { type: 'text-delta', index: 0, text: junk }
+      yield { type: 'finish', reason: { kind: 'stop' } }
+    })(),
+    successAttempt('from-account'),
+  )
+  const chunks = await collect(router.intercept({ provider: 'workbuddy', model: 'deepseek-v4.1-flash', messages: [] }, () => nextFrom(attempts)))
+  assert.equal(calls.stream.length, 1)
+  assert.equal(calls.stream[0].provider, 'deepseek-account')
+  const text = chunks.filter(chunk => chunk.type === 'text-delta').map(chunk => chunk.text).join('')
+  assert.equal(text, 'from-account')
+  assert.equal(chunks.some(chunk => chunk.type === 'finish' && chunk.reason.kind === 'stop'), true)
+  assert.equal(chunks.some(chunk => String(chunk.text ?? '').includes('insufficient_quota')), false)
+  assert.ok(logs.some(entry => entry.level === 'warn' && entry.message.includes('错误样式')))
+  assert.equal(router.health.isCooling('deepseek-v4-1-flash', 'workbuddy'), true)
+})
+
+checkAsync('router: a short busy-text reply at finish also falls over', async () => {
+  const { router, calls, attempts } = makeRouterContext()
+  attempts.push(
+    () => (async function* () {
+      yield { type: 'text-delta', index: 0, text: '系统繁忙，请稍后再试' }
+      yield { type: 'finish', reason: { kind: 'stop' } }
+    })(),
+    successAttempt('ok-from-account'),
+  )
+  const chunks = await collect(router.intercept({ provider: 'workbuddy', model: 'deepseek-v4.1-flash', messages: [] }, () => nextFrom(attempts)))
+  assert.equal(calls.stream.length, 1)
+  assert.equal(calls.stream[0].provider, 'deepseek-account')
+  assert.equal(chunks.some(chunk => chunk.type === 'text-delta' && chunk.text === 'ok-from-account'), true)
+})
+
+checkAsync('router: short normal replies are still emitted correctly', async () => {
+  const { router, calls, attempts } = makeRouterContext()
+  attempts.push(() => (async function* () {
+    yield { type: 'text-delta', index: 0, text: 'OK' }
+    yield { type: 'finish', reason: { kind: 'stop' } }
+  })())
+  const chunks = await collect(router.intercept({ provider: 'workbuddy', model: 'deepseek-v4.1-flash', messages: [] }, () => nextFrom(attempts)))
+  assert.equal(calls.stream.length, 0)
+  assert.equal(chunks.filter(chunk => chunk.type === 'text-delta').map(chunk => chunk.text).join(''), 'OK')
+  assert.equal(chunks[chunks.length - 1].reason.kind, 'stop')
+})
+
+checkAsync('router: when every provider returns garbage, an error finish is yielded instead of the junk', async () => {
+  const providers = {
+    workbuddy: { name: 'WorkBuddy', models: [{ id: 'deepseek-v4.1-flash', name: 'DeepSeek V4.1 Flash' }] },
+    'deepseek-account': { name: 'DeepSeek Account', models: [{ id: 'deepseek-flash', name: 'DeepSeek V4.1 Flash' }] },
+  }
+  const { router, attempts } = makeRouterContext({
+    providers,
+    routes: [{ variant: 'deepseek-v4-1-flash', name: 'DeepSeek-V4.1-Flash', providers: ['workbuddy', 'deepseek-account'] }],
+  })
+  const junkText = '上游 429 (code 6004)：该账号在此模型上已确认不可用'
+  const junkAttempt = () => (async function* () {
+    yield { type: 'text-delta', index: 0, text: junkText }
+    yield { type: 'finish', reason: { kind: 'stop' } }
+  })
+  attempts.push(junkAttempt(), junkAttempt())
+  const chunks = await collect(router.intercept({ provider: 'workbuddy', model: 'deepseek-v4.1-flash', messages: [] }, () => nextFrom(attempts)))
+  assert.equal(chunks.some(chunk => chunk.type === 'text-delta'), false, 'no junk text is shown')
+  const finish = chunks.find(chunk => chunk.type === 'finish')
+  assert.ok(finish !== undefined)
+  assert.equal(finish.reason.kind, 'error')
+  assert.equal(finish.reason.failure.code, 'QUOTA_EXCEEDED')
+})
+
+checkAsync('router: EMPTY_RESPONSE is failover-eligible', async () => {
+  const { router, calls, attempts } = makeRouterContext()
+  attempts.push(
+    failingAttempt({ code: 'EMPTY_RESPONSE', message: '上游回复结束但没有任何内容' }),
+    successAttempt('from-account'),
+  )
+  const chunks = await collect(router.intercept({ provider: 'workbuddy', model: 'deepseek-v4.1-flash', messages: [] }, () => nextFrom(attempts)))
+  assert.equal(calls.stream.length, 1)
+  assert.equal(calls.stream[0].provider, 'deepseek-account')
+  assert.equal(chunks.some(chunk => chunk.type === 'text-delta' && chunk.text === 'from-account'), true)
 })
 
 // ---------------------------------------------------------------------------
