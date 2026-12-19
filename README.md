@@ -140,7 +140,7 @@
 
 - 目录：模块级缓存（30s TTL）+ 单飞；重开菜单即时显示缓存；过期后台刷新且**不清空**已有列表（不闪烁；档位列表/名称没变时滑条不重挂，变了才重挂）；首次空结果 1.2s 后最多重读 2 次；失败保留旧列表并提示/「再试一次」；部分提供商目录失败给非阻塞警告，不影响其它分组；error/stale/partial 三种提示都可重试；目录不含 `model-crew` 伪分组与非对话模型。
 - 搜索是本地过滤；隐藏/清空时重置查询，不触发目录重读；`/` 只在面板内聚焦搜索框（条件见「怎么用」）；孤儿组不受搜索过滤。
-- 余额：60s 缓存、按提供商去重、失败冷却一个 TTL；账号余额经可选的 `ctx.get('remote.account')` 懒解析（不注入 `remote.account`）；WorkBuddy 积分走同一余额中继（Host 读 `workbuddy-to-dsh` 的本地桥 `/v1/quota`），`CREDITS` 显示为 `375 积分`，混合面板逐行可见。
+- 余额：60s 缓存、按提供商去重、失败冷却一个 TTL；账号余额经可选的 `ctx.get('remote.account')` 懒解析（不注入 `remote.account`）；WorkBuddy 积分走同一余额中继（Host 读 `workbuddy-to-dsh` 的本地桥 `/v1/quota`），按 ¥50/1,000 积分折算成人民币显示，混合面板逐行可见。
 - 写入：单飞合并、不锁 UI、不重挂滑条（保存只更新档位值）；`detach` 后继续排空。
 - 滑条：同一档位列表 + `label` + `disabled` 下只挂载一次，调档/`activeId`、分组名、型号名走 `update`；档位列表、`label`、`disabled` 变化会重挂以保持正确显示。
 
@@ -151,7 +151,7 @@
 - 搜索框：焦点在面板内时按 `/`（不含 Ctrl/Meta/Alt、不在输入框/可编辑区、非 IME 组合中）聚焦搜索框；搜索框内 `↑`/`↓` 只走搜索框自身行为（不冒泡到宿主的行焦点）；`Escape`/`Tab` 仍交给宿主。搜索框带 `title`/`aria-description`「按 / 开始找」与 `aria-keyshortcuts="/"`。
 - 重试按钮是 `role="menuitem"` 的按钮，可由宿主菜单的 `↑`/`↓` 与 `Tab` 到达并激活；目录 error/stale/partial 三种提示都带它。
 - 滑条自身用鼠标/触摸拖动或点击轨道；键盘调档走行的 `←`/`→`（滑条位于宿主 Tab 行规则之下，行键是键盘路径）。滑条在行内不抢滚轮。
-- 控件不可用的情形：只读（`snapshot.status === 'ready'` 且 `snapshot.writable !== true`）时行与滑条禁用并显示「只读」；设置不可用（`snapshot.status === 'unavailable'`）时显示「设置暂不可用…」；配置加载中显示「加载中…」并锁定控件（目录加载中同样显示「加载中…」，此时还没有可操作的行）。
+- 控件不可用的情形：只读（`snapshot.status === 'ready'` 且 `snapshot.writable !== true`）时行与滑条禁用并显示「只能看，不能改」；设置不可用（`snapshot.status === 'unavailable'`）时显示「现在不能修改模型设置。」；配置加载中显示「加载中…」并锁定控件（目录加载中同样显示「加载中…」，此时还没有可操作的行）。
 
 ## 真实滑条补丁与升级
 
@@ -240,7 +240,7 @@ You do not need to change the “How hard to think” sliders or the model routi
    - Non-chat models (id containing `embedding`/`rerank`/`moderation`/`whisper`/`tts`/`transcri`, e.g. Cephalon's `qwen3-embedding:latest`) are hidden from the list; Host configuration is untouched.
    - Ticked models that are **not in the current catalog** (removed, or hidden as non-chat entries) are collected under the 「**找不到的模型**」 / “**Models not found**” group with the hint “These models are gone or hidden. Tap one to remove it.” Each row is still a whole-row `role="switch"` button: click it to remove the model (no slider). The group stays visible under search so orphans can always be cleared. Orphans still count toward the roster size and chief selection (an orphan chief keeps its Main badge on the row, and the title line falls back to its model id). It is shown only once the catalog is ready (not during the first load or a hard catalog error).
 4. A roster applies **to the current conversation only**; another conversation is unaffected. Changes save immediately — there is no save button.
-5. **Clicking never closes the menu by accident**: clicking the title, group headings, blank space, notes, search field, slider or retry button does nothing but interact; only an outside click or `Escape` closes it (Host behaviour). All three notes (catalog error, stale refresh, partial provider failure) carry a “Reload” retry button that is a `role="menuitem"`, reachable and activatable from the Host menu's Tab/arrow navigation.
+5. **Clicking never closes the menu by accident**: clicking the title, group headings, blank space, notes, search field, slider or retry button does nothing but interact; only an outside click or `Escape` closes it (Host behaviour). All three notes (catalog error, stale refresh, partial provider failure) carry a “Try again” retry button that is a `role="menuitem"`, reachable and activatable from the Host menu's Tab/arrow navigation.
 
 ### Chief and priority
 
@@ -328,7 +328,7 @@ When `dsh-model-family-picker` is enabled (it overrides `conversation.input.mode
 
 ## Performance
 
-- Catalog: module-level cache (30 s TTL) + single-flight; reopening the menu paints cached data at once; a stale refresh runs in the background and **never clears** the rows already on screen (no flicker; sliders stay mounted while the stop list/names are unchanged and only remount when they change); a first empty result is re-read up to 2 times after 1.2 s; failures keep the old list with a hint / “Reload”; partial provider failures show a non-blocking warning and leave other groups alone; all three notes (error/stale/partial) offer the retry button; the catalog excludes the `model-crew` pseudo group and non-chat models.
+- Catalog: module-level cache (30 s TTL) + single-flight; reopening the menu paints cached data at once; a stale refresh runs in the background and **never clears** the rows already on screen (no flicker; sliders stay mounted while the stop list/names are unchanged and only remount when they change); a first empty result is re-read up to 2 times after 1.2 s; failures keep the old list with a hint / “Try again”; partial provider failures show a non-blocking warning and leave other groups alone; all three notes (error/stale/partial) offer the retry button; the catalog excludes the `model-crew` pseudo group and non-chat models.
 - Search is local filtering; hiding/clearing it resets the query and never re-reads the catalog; `/` only focuses the search box from inside the panel (conditions under “How to use”); the orphan group is not filtered by search.
 - Balances: 60 s cache, per-provider de-duplication, failures cool down for one TTL; the account balance resolves its optional account face lazily through `ctx.get('remote.account')` (no `remote.account` injection); WorkBuddy credits come through the same relay already converted to CNY (`¥18.75`, per row in the family view).
 - Writes: single-flight merging, no UI lock, no slider remount (a save only updates the effort value); queued writes keep draining after `detach`.
@@ -338,7 +338,7 @@ When `dsh-model-family-picker` is enabled (it overrides `conversation.input.mode
 
 - A model row is a real `<button type="button" role="switch">`; `aria-checked` reflects the tick. `aria-label` is “Add: <model>” when unticked, “Remove: <model>” when ticked but the model advertises 0 or 1 stop (no level named), and “Remove: <model> (thinks: <level>)” when ticked and the model advertises multiple stops. `aria-keyshortcuts` lists `ArrowLeft ArrowRight` only on a ticked multi-stop row; `focus-visible` styling is present. An orphan row in the 「找不到的模型」 group is also a `role="switch"` with `aria-checked=true` and `aria-label` “Remove: <model id>”; clicking removes it. When an orphan row owns focus, removing it first parks focus on the search box, another focusable row or the panel container so focus never drops to `<body>` and lets the Host close the menu.
 - `↑`/`↓` move focus between rows in the root menu (Host behaviour; rows do not intercept). `Enter` or `Tab` activates the focused row (a row toggles its tick; a retry button reloads; this is the Host menu's settle key, and native button activation also arrives as a click). `←`/`→` step a ticked multi-stop row (clamped). `Escape` closes the menu (Host behaviour).
-- Search: with focus inside the panel, `/` (no Ctrl/Meta/Alt, not in a text input/editable region, not during IME composition) focuses the search box; `↑`/`↓` inside the box stay with the box (they do not bubble to the Host's row-focus walk), while `Escape`/`Tab` still reach the Host. The search input carries the `title`/`aria-description` “Press / to focus search” and `aria-keyshortcuts="/"`.
+- Search: with focus inside the panel, `/` (no Ctrl/Meta/Alt, not in a text input/editable region, not during IME composition) focuses the search box; `↑`/`↓` inside the box stay with the box (they do not bubble to the Host's row-focus walk), while `Escape`/`Tab` still reach the Host. The search input carries the `title`/`aria-description` “Press / to find” and `aria-keyshortcuts="/"`.
 - Retry buttons are `role="menuitem"` buttons, reachable and activatable through the Host menu's `↑`/`↓` and `Tab`; the catalog error, stale-refresh and partial-failure notes all carry one.
 - The slider itself takes mouse/touch drags or track clicks; keyboard stepping goes through the row's `←`/`→` (the slider sits below the Host's Tab-row rule; the row keys are the keyboard path). The inline slider never steals the wheel.
 - Controls are disabled when read-only (`snapshot.status === 'ready'` and `snapshot.writable !== true`, with “Read-only” shown) or unavailable (`snapshot.status === 'unavailable'`, with the unavailable note shown); while a config load is in progress “Loading…” appears and controls are locked (a catalog load also shows “Loading…”, with no rows to operate yet).
