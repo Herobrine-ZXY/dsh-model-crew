@@ -449,8 +449,8 @@ check('static: routing settings rows support drag reordering and keep the arrow 
   assert.ok(/draggable:\s*!lock\s*&&\s*!saving/.test(CODE), 'provider rows are not draggable')
   assert.ok(/className:\s*'mrGrip'/.test(CODE), 'provider rows lack a drag grip')
   assert.ok(/t\('routingDragHint'\)/.test(CODE), 'the drag hint copy is not rendered')
-  assert.ok(/onClick:\s*\(\)\s*=>\s*move\(row, entry\.provider, -1\)/.test(CODE), 'the up arrow button is missing')
-  assert.ok(/onClick:\s*\(\)\s*=>\s*move\(row, entry\.provider, 1\)/.test(CODE), 'the down arrow button is missing')
+  assert.ok(/onClick:\s*\(\)\s*=>\s*move\(row, group\.provider, -1\)/.test(CODE), 'the up arrow button is missing')
+  assert.ok(/onClick:\s*\(\)\s*=>\s*move\(row, group\.provider, 1\)/.test(CODE), 'the down arrow button is missing')
 })
 
 // --- i18n --------------------------------------------------------------------

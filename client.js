@@ -604,6 +604,9 @@ window.__ModuleLoader__.load({
       const key = rawId.toLowerCase()
       if (key === '') return normalizeModelDisplayName(raw)
       if (key === 'mixed' || key === 'model-crew') return normalizeModelDisplayName(raw)
+      // Drop a trailing `-free` offer marker (Our Free Model's free lane) so
+      // the free offer merges with the same official model type.
+      if (/-free$/.test(key)) return officialModelName(key.slice(0, -5), raw)
       let match = /^claude-(fable|opus|sonnet|haiku)-(\d+)(?:-(\d+))?(?:-(.*))?$/.exec(key)
       if (match !== null) {
         const family = officialWord(match[1])
@@ -833,19 +836,26 @@ window.__ModuleLoader__.load({
     function effectiveOrder(row, routes) {
       const route = routes.find(item => item.variant === row.key)
       const configured = route === undefined ? [] : route.providers
-      const byProvider = new Map(row.providers.map(entry => [entry.provider, entry]))
+      // One variant can be offered by the same provider under several model
+      // ids (e.g. a paid and a free offer). They all belong to the same
+      // variant row and are grouped per provider, so one provider appears
+      // once in the order while each of its offers stays selectable.
+      const byProvider = new Map()
+      for (const entry of row.providers) {
+        if (!byProvider.has(entry.provider)) byProvider.set(entry.provider, [])
+        byProvider.get(entry.provider).push(entry)
+      }
       const ordered = []
       const seen = new Set()
       for (const provider of configured) {
-        const entry = byProvider.get(provider)
-        if (entry === undefined || seen.has(provider)) continue
-        ordered.push(entry)
+        if (!byProvider.has(provider) || seen.has(provider)) continue
+        ordered.push({ provider, entries: byProvider.get(provider) })
         seen.add(provider)
       }
-      for (const entry of row.providers) {
-        if (seen.has(entry.provider)) continue
-        ordered.push(entry)
-        seen.add(entry.provider)
+      for (const [provider, entries] of byProvider) {
+        if (seen.has(provider)) continue
+        ordered.push({ provider, entries })
+        seen.add(provider)
       }
       return ordered
     }
@@ -996,6 +1006,21 @@ window.__ModuleLoader__.load({
 
       const toggle = () => { void save({ routingEnabled: !enabled }) }
 
+      // Pause the family picker's automatic collapse of provider duplicates
+      // while this page is open, so every provider offer stays visible and
+      // selectable here (the picker itself keeps collapsing).
+      React.useEffect(() => {
+        try {
+          if (typeof window !== 'undefined' && window !== null) window.__dshModelCrewRoutingPaused = true
+        } catch { /* ignore */ }
+        return () => {
+          try {
+            if (typeof window !== 'undefined' && window !== null) delete window.__dshModelCrewRoutingPaused
+          } catch { /* ignore */ }
+          announceRoutingChanged()
+        }
+      }, [])
+
       const loading = catalog.status === 'loading' || catalog.status === 'idle' || snapshot.status === 'loading'
       const failed = catalog.status === 'error'
 
@@ -1028,31 +1053,34 @@ window.__ModuleLoader__.load({
               h('span', { className: 'mrGroupName', title: row.name }, row.name),
               h('span', { className: 'mrChip' }, multiple ? t('routingProviders', { count: String(ordered.length) }) : t('routingSingleProvider'))),
             h('div', { className: 'mrOrder' },
-              ordered.map((entry, index) => h('div', {
-                key: entry.provider,
-                className: `mrRow${drag !== null && drag.variant === row.key && drag.provider === entry.provider ? ' mrRowDragging' : ''}${drag !== null && drag.variant === row.key && drag.over === entry.provider && drag.provider !== entry.provider ? ' mrRowDrop' : ''}`,
-                'data-provider': entry.provider,
+              ordered.map((group, index) => h('div', {
+                key: group.provider,
+                className: `mrRow${drag !== null && drag.variant === row.key && drag.provider === group.provider ? ' mrRowDragging' : ''}${drag !== null && drag.variant === row.key && drag.over === group.provider && drag.provider !== group.provider ? ' mrRowDrop' : ''}`,
+                'data-provider': group.provider,
                 draggable: !lock && !saving,
                 title: t('routingDragHint'),
-                onDragStart: event => beginDrag(row, entry.provider, event),
-                onDragOver: event => overRow(row, entry.provider, event),
-                onDrop: event => dropOn(row, entry.provider, event),
+                onDragStart: event => beginDrag(row, group.provider, event),
+                onDragOver: event => overRow(row, group.provider, event),
+                onDrop: event => dropOn(row, group.provider, event),
                 onDragEnd: () => setDrag(null),
               },
                 h('span', { className: 'mrGrip', 'aria-hidden': 'true' }, '⋮⋮'),
                 h('span', { className: 'mrIdx' }, String(index + 1)),
-                h('span', { className: 'mrProv' }, entry.providerName,
-                  entry.providerName !== entry.provider ? h('span', { className: 'mrProvId' }, entry.provider) : null),
+                h('span', { className: 'mrProv' }, group.entries[0].providerName,
+                  group.entries[0].providerName !== group.provider ? h('span', { className: 'mrProvId' }, group.provider) : null,
+                  group.entries.length > 1
+                    ? h('span', { className: 'mrOffers' }, group.entries.map(entry => entry.model).join(' & '))
+                    : null),
                 h('span', { className: 'mrActions' },
                   h('button', {
                     type: 'button', className: 'mrMini', disabled: lock || saving || index === 0,
-                    'aria-label': t('routingMoveUp', { provider: entry.providerName }),
-                    onClick: () => move(row, entry.provider, -1),
+                    'aria-label': t('routingMoveUp', { provider: group.entries[0].providerName }),
+                    onClick: () => move(row, group.provider, -1),
                   }, '↑'),
                   h('button', {
                     type: 'button', className: 'mrMini', disabled: lock || saving || index === ordered.length - 1,
-                    'aria-label': t('routingMoveDown', { provider: entry.providerName }),
-                    onClick: () => move(row, entry.provider, 1),
+                    'aria-label': t('routingMoveDown', { provider: group.entries[0].providerName }),
+                    onClick: () => move(row, group.provider, 1),
                   }, '↓'))))))
         }))
     }

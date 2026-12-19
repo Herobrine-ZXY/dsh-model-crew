@@ -88,6 +88,10 @@ export function officialModelName(id, fallbackName) {
   const key = rawId.toLowerCase()
   if (key === '') return normalizeModelDisplayName(raw)
   if (key === 'mixed' || key === 'model-crew') return normalizeModelDisplayName(raw)
+  // A trailing `-free` marker (Our Free Model's free lane) is an offer
+  // variant of the same model: drop it before naming so DeepSeek-V4.1-Flash-FREE
+  // merges with DeepSeek-V4.1-Flash instead of becoming its own model type.
+  if (/-free$/.test(key)) return officialModelName(key.slice(0, -5), raw)
   let match = /^claude-(fable|opus|sonnet|haiku)-(\d+)(?:-(\d+))?(?:-(.*))?$/.exec(key)
   if (match !== null) {
     const family = officialWord(match[1])
@@ -493,7 +497,12 @@ export class ModelCatalog {
   async ensure(llm) {
     if (this.isFresh()) return this
     if (this.inFlight !== undefined) return this.inFlight
-    const operation = this.refresh(llm)
+    const operation = this.refresh(llm).then(
+      () => this,
+      () => this,
+    )
+    // Store the result, never the raw promise, so `await catalog.ensure()`
+    // keeps typeof/method access working for the caller.
     this.inFlight = operation
     try {
       return await operation
@@ -518,9 +527,27 @@ export class ModelCatalog {
       const providerName = typeof provider.name === 'string' && provider.name !== '' ? provider.name : id
       let models
       try {
-        models = await llm.listModels(id)
+        // A provider catalog that has not settled yet must not stall or break
+        // routing for the other providers: give each one its own deadline.
+        models = await withTimeout(llm.listModels(id), 2000)
       } catch {
         continue
+      }
+      // Some adapters only disclose their reasoning efforts in resolveModelInfo
+      // (the list rows carry id/name/description). Read them best-effort so the
+      // router can map an effort to what each provider actually offers.
+      if (typeof llm.resolveModelInfo === 'function') {
+        for (const model of Array.isArray(models) ? models : []) {
+          if (model === null || model === undefined || typeof model !== 'object' || model.reasoning !== undefined) continue
+          try {
+            const info = await withTimeout(llm.resolveModelInfo(id, model.id), 500)
+            if (info !== null && info !== undefined && typeof info === 'object' && info.reasoning !== undefined) {
+              model.reasoning = info.reasoning
+            }
+          } catch {
+            // A metadata read failure never hides the model row.
+          }
+        }
       }
       for (const model of Array.isArray(models) ? models : []) {
         if (model === null || model === undefined || typeof model !== 'object') continue
@@ -573,6 +600,20 @@ export class ModelCatalog {
 function unwrapConfigField(value) {
   if (value !== null && typeof value === 'object' && typeof value.get === 'function') return value.get()
   return value
+}
+
+/** Resolve a promise with a deadline; the active provider work keeps running harmlessly. */
+function withTimeout(promise, ms) {
+  if (promise === null || promise === undefined || typeof promise.then !== 'function') return Promise.resolve(promise)
+  if (typeof setTimeout !== 'function' || !(ms > 0)) return promise
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('catalog read timed out')), ms)
+    if (timer !== null && typeof timer === 'object' && typeof timer.unref === 'function') timer.unref()
+    promise.then(
+      value => { clearTimeout(timer); resolve(value) },
+      error => { clearTimeout(timer); reject(error) },
+    )
+  })
 }
 
 /**
