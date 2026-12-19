@@ -23,7 +23,7 @@
 选择模型时只需要选**模型型号**，不再选提供商：同一型号在多个提供商下的行会合并为一行（`DeepSeek-V4.1-Flash` 与 `DeepSeek-V4-Pro` 分开，不会因为同属 DeepSeek 家族而混在一起），行上选的是当前排序里的第一个提供商，实际请求由 Host 端的 `llm/stream` 路由器按顺序尝试提供商。
 
 - **设置页**：设置 → **模型路由**（`settings.section`，id `model-crew-routing`，`order: 36`）。列表与模型选择列表同步：只显示模型选择列表中可见的型号（遵循隐藏/可见模型设置，以及各提供商自己的目录过滤），名称使用统一的官方型号名；每个型号列出提供它的各提供商，可用 ↑/↓ 调整尝试顺序，也可关闭「启用自适应提供商回退」。
-- **路由规则**：路由器读取实时的 LLM 目录，把不同提供商的模型 id 归一为同一型号（如 DeepSeek 账号的 `deepseek-flash` 与 WorkBuddy 的 `deepseek-v4.1-flash` → `DeepSeek-V4.1-Flash`），按设置里的 `routes` 顺序尝试；没有为某型号配置顺序时使用默认顺序（DeepSeek 账号 → DeepSeek 官方 → 目录中的其它提供商），配置里缺失的提供商会排在后面作为回退。
+- **路由规则**：路由器读取实时的 LLM 目录，把不同提供商的模型 id 归一为同一型号（如 DeepSeek 账号的 `deepseek-flash` 与 WorkBuddy 的 `deepseek-v4.1-flash` → `DeepSeek-V4.1-Flash`），按设置里的 `routes` 顺序尝试；没有为某型号配置顺序时，先尝试这次请求原本选中的提供商（不悄悄换掉你选的那个），再按默认顺序回退到其它提供商（DeepSeek 账号 → DeepSeek 官方 → 目录中的其它提供商）；配置里缺失的提供商会排在后面作为回退。设置页仍会把默认顺序显示为可调整的起始顺序。
 - **何时切换**：提供商在尚未输出任何内容前返回额度/余额不足（`QUOTA`、`ACCOUNT_QUOTA`、`QUOTA_EXCEEDED`、`MODEL_QUOTA_EXCEEDED`等）、鉴权/凭据（`AUTH`、`MISSING_CREDENTIAL`、`ACCOUNT_SIGN_IN_REQUIRED` 等）、限流、服务不可用、超时/传输、模型缺失等失败时，自动切换到该型号的下一个提供商；内容拒绝、请求非法、上下文超限、取消等不切换；已经输出内容后的失败也不会重试到另一个提供商。
 - **自适应冷却**：失败按（型号, 提供商）记录冷却（默认 60 秒；失败自带 `providerRetryAfterMs` 或可解析的重置时间时使用该时间），冷却中的提供商会排到健康提供商之后，成功后清除；因此额度用尽的提供商不会在后续请求里被反复撞上，冷却结束后自动恢复优先顺序。`reasoningEffort` 会映射到目标提供商实际公布的档位（不支持时用目标默认档位或省略）。
 - **配置**：存在本插件 Config 的 `routingEnabled`（布尔，默认 `true`）与 `routes`（数组，`{ variant, name, providers: [...] }`），两者都是 `volatile`，保存后立即生效，不需要重启插件。插件不内置任何型号或提供商清单，目录变化与新提供商都会被自动发现。

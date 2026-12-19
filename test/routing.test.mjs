@@ -443,10 +443,12 @@ checkAsync('router: already-routed requests and single-provider variants are not
   assert.equal(calls.stream.length, 0)
 })
 
-checkAsync('router: a variant without a configured route uses the default provider order', async () => {
-  const { router, calls } = makeRouterContext({ routes: [] })
-  await collect(router.intercept({ provider: 'workbuddy', model: 'deepseek-v4.1-flash', messages: [] }, () => { throw new Error('no') }))
-  assert.deepEqual(calls.stream.map(call => call.provider), ['deepseek-account'])
+checkAsync('router: a variant without a configured route keeps the chosen provider first, then falls back', async () => {
+  const { router, calls, attempts } = makeRouterContext({ routes: [] })
+  attempts.push(failingAttempt({ code: 'QUOTA', message: 'no quota' }), successAttempt('from-account'))
+  const chunks = await collect(router.intercept({ provider: 'workbuddy', model: 'deepseek-v4.1-flash', messages: [] }, () => nextFrom(attempts)))
+  assert.deepEqual(calls.stream.map(call => call.provider), ['deepseek-account'], 'workbuddy (the requested provider) came through next()')
+  assert.equal(chunks.some(chunk => chunk.type === 'text-delta' && chunk.text === 'from-account'), true)
 })
 
 checkAsync('router: an arranged order missing a provider falls back to the remaining providers', async () => {

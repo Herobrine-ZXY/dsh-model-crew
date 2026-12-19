@@ -534,6 +534,18 @@ export class ModelRouter {
       // resorts (e.g. a provider added after the order was saved).
       for (const entry of variant.providers) push(entry)
     } else {
+      // No arranged order yet: keep the provider this request already chose
+      // first (least surprising), then fall back through the default order.
+      const requestedEntry = requestedProvider && requestedModel
+        ? (byProvider.get(requestedProvider) ?? {
+          provider: requestedProvider,
+          providerName: requestedProvider,
+          model: requestedModel,
+          variantKey,
+          variantName: variant.name,
+        })
+        : undefined
+      if (requestedEntry !== undefined) push(requestedEntry)
       for (const entry of variant.providers) push(entry)
     }
     if (requestedProvider && requestedModel) {
