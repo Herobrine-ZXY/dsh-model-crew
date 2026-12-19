@@ -441,6 +441,18 @@ check('static: only row ticks, orphan removal and the retry button install onCli
   assert.ok(!/h\('input',\s*\{[\s\S]*?onClick/.test(panelOnly))
 })
 
+check('static: routing settings rows support drag reordering and keep the arrow buttons', () => {
+  assert.ok(/onDragStart:\s*event\s*=>\s*beginDrag/.test(CODE), 'provider rows lack an onDragStart handler')
+  assert.ok(/onDragOver:\s*event\s*=>\s*overRow/.test(CODE), 'provider rows lack an onDragOver handler')
+  assert.ok(/onDrop:\s*event\s*=>\s*dropOn/.test(CODE), 'provider rows lack an onDrop handler')
+  assert.ok(/onDragEnd:\s*\(\)\s*=>\s*setDrag\(null\)/.test(CODE), 'provider rows do not clear drag state')
+  assert.ok(/draggable:\s*!lock\s*&&\s*!saving/.test(CODE), 'provider rows are not draggable')
+  assert.ok(/className:\s*'mrGrip'/.test(CODE), 'provider rows lack a drag grip')
+  assert.ok(/t\('routingDragHint'\)/.test(CODE), 'the drag hint copy is not rendered')
+  assert.ok(/onClick:\s*\(\)\s*=>\s*move\(row, entry\.provider, -1\)/.test(CODE), 'the up arrow button is missing')
+  assert.ok(/onClick:\s*\(\)\s*=>\s*move\(row, entry\.provider, 1\)/.test(CODE), 'the down arrow button is missing')
+})
+
 // --- i18n --------------------------------------------------------------------
 
 const DICTIONARIES = applyFixture.record.locale[0].dictionaries
@@ -3569,6 +3581,35 @@ check('effectiveOrder applies the arranged order first and keeps the remaining p
   assert.deepEqual(internals.effectiveOrder(row, routes).map(entry => entry.provider), ['workbuddy', 'deepseek-account', 'cephalon'])
   const stale = [{ variant: 'deepseek-v4-1-flash', name: 'DeepSeek-V4.1-Flash', providers: ['removed-provider', 'cephalon'] }]
   assert.deepEqual(internals.effectiveOrder(row, stale).map(entry => entry.provider), ['cephalon', 'deepseek-account', 'workbuddy'])
+})
+
+check('reorderRoute moves a dragged provider to the drop target and leaves the source routes intact', () => {
+  const row = {
+    key: 'deepseek-v4-1-flash',
+    name: 'DeepSeek-V4.1-Flash',
+    providers: [
+      { provider: 'deepseek-account' },
+      { provider: 'workbuddy' },
+      { provider: 'cephalon' },
+    ],
+  }
+  const routes = [{ variant: 'deepseek-v4-1-flash', name: 'DeepSeek-V4.1-Flash', providers: ['workbuddy', 'deepseek-account'] }]
+  const movedToFront = internals.reorderRoute(routes, row, 'cephalon', 'workbuddy')
+  assert.deepEqual(movedToFront, [{
+    variant: 'deepseek-v4-1-flash',
+    name: 'DeepSeek-V4.1-Flash',
+    providers: ['cephalon', 'workbuddy', 'deepseek-account'],
+  }])
+  const movedToEnd = internals.reorderRoute(routes, row, 'workbuddy', 'cephalon')
+  assert.deepEqual(movedToEnd, [{
+    variant: 'deepseek-v4-1-flash',
+    name: 'DeepSeek-V4.1-Flash',
+    providers: ['deepseek-account', 'cephalon', 'workbuddy'],
+  }])
+  assert.deepEqual(routes[0].providers, ['workbuddy', 'deepseek-account'], 'the source route list is not mutated')
+  assert.equal(internals.reorderRoute(routes, row, 'workbuddy', 'workbuddy'), null)
+  assert.equal(internals.reorderRoute(routes, row, 'missing', 'workbuddy'), null)
+  assert.equal(internals.reorderRoute(routes, row, 'workbuddy', 'missing'), null)
 })
 
 check('normalizeRoutes drops malformed entries, de-duplicates variants/providers and lowercases keys', () => {

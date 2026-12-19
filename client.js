@@ -146,6 +146,7 @@ window.__ModuleLoader__.load({
       routingSingleProvider: '1 provider',
       routingMoveUp: 'Move {provider} up',
       routingMoveDown: 'Move {provider} down',
+      routingDragHint: 'Drag a provider row to reorder it (the ↑/↓ buttons also work).',
       routingSaveFailed: 'Save failed: ',
     }
 
@@ -190,6 +191,7 @@ window.__ModuleLoader__.load({
       routingSingleProvider: '1 个提供商',
       routingMoveUp: '上移 {provider}',
       routingMoveDown: '下移 {provider}',
+      routingDragHint: '拖动提供商行可调整顺序（也可用 ↑/↓ 按钮）。',
       routingSaveFailed: '保存失败：',
     }
 
@@ -318,6 +320,12 @@ window.__ModuleLoader__.load({
       '.mrOrder{display:flex;flex-direction:column;gap:4px;min-width:0}',
       '.mrRow{display:flex;align-items:center;gap:8px;min-width:0;padding:5px 8px;border-radius:var(--dsw-radius-sm);',
       'background:var(--dsw-alias-bg-base);font-size:12px;line-height:18px;color:var(--dsw-alias-label-primary)}',
+      '.mrRow[draggable="true"]{cursor:grab}',
+      '.mrRow.mrRowDragging{opacity:.45}',
+      '.mrRow.mrRowDrop{outline:1px dashed var(--dsw-alias-state-business-primary);outline-offset:-1px;',
+      'background:var(--dsw-alias-interactive-bg-hover)}',
+      '.mrGrip{flex:none;color:var(--dsw-alias-label-caption);font-size:11px;line-height:1;letter-spacing:-1px;',
+      'user-select:none;pointer-events:none}',
       '.mrIdx{flex:none;width:18px;text-align:right;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums}',
       '.mrProv{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
       '.mrProvId{color:var(--dsw-alias-label-caption);font-size:11px;margin-left:6px}',
@@ -842,6 +850,24 @@ window.__ModuleLoader__.load({
       return ordered
     }
 
+    /**
+     * Move one provider to the position of another inside its variant, the
+     * drag-and-drop semantics of the routing settings page. Returns the next
+     * routes array, or null when either provider is unknown or nothing moves.
+     */
+    function reorderRoute(routes, row, provider, targetProvider) {
+      const ordered = effectiveOrder(row, routes).map(entry => entry.provider)
+      const from = ordered.indexOf(provider)
+      const to = ordered.indexOf(targetProvider)
+      if (from < 0 || to < 0 || from === to) return null
+      const next = [...ordered]
+      next.splice(from, 1)
+      next.splice(to, 0, provider)
+      const nextRoutes = routes.filter(item => item.variant !== row.key)
+      nextRoutes.push({ variant: row.key, name: row.name, providers: next })
+      return nextRoutes
+    }
+
     /** Write one routing patch (routingEnabled / routes) through the config form. */
     async function writeRouting(form, patch) {
       const snapshot = form.getSnapshot()
@@ -884,6 +910,7 @@ window.__ModuleLoader__.load({
       const [saving, setSaving] = React.useState(false)
       const [error, setError] = React.useState(null)
       const [revision, setRevision] = React.useState(0)
+      const [drag, setDrag] = React.useState(null)
       const hiddenSet = useHiddenModels()
 
       React.useEffect(() => {
@@ -936,6 +963,37 @@ window.__ModuleLoader__.load({
         void save({ routes: nextRoutes })
       }
 
+      const beginDrag = (row, provider, event) => {
+        if (lock || saving) return
+        if (event !== null && event !== undefined && event.dataTransfer !== null && event.dataTransfer !== undefined) {
+          try {
+            event.dataTransfer.effectAllowed = 'move'
+            event.dataTransfer.setData('text/plain', `${row.key}/${provider}`)
+          } catch {
+            // A host without a full DataTransfer still gets pointer reordering.
+          }
+        }
+        setDrag({ variant: row.key, provider, over: null })
+      }
+
+      const overRow = (row, provider, event) => {
+        if (drag === null || drag.variant !== row.key) return
+        if (event !== null && event !== undefined && typeof event.preventDefault === 'function') event.preventDefault()
+        if (event !== null && event !== undefined && event.dataTransfer !== null && event.dataTransfer !== undefined) {
+          try { event.dataTransfer.dropEffect = 'move' } catch { /* ignore */ }
+        }
+        if (drag.over !== provider) setDrag({ ...drag, over: provider })
+      }
+
+      const dropOn = (row, provider, event) => {
+        if (event !== null && event !== undefined && typeof event.preventDefault === 'function') event.preventDefault()
+        const current = drag
+        setDrag(null)
+        if (current === null || current.variant !== row.key || current.provider === provider) return
+        const nextRoutes = reorderRoute(routes, row, current.provider, provider)
+        if (nextRoutes !== null) void save({ routes: nextRoutes })
+      }
+
       const toggle = () => { void save({ routingEnabled: !enabled }) }
 
       const loading = catalog.status === 'loading' || catalog.status === 'idle' || snapshot.status === 'loading'
@@ -944,6 +1002,7 @@ window.__ModuleLoader__.load({
       return h('div', { className: 'mrPage', 'data-routing-settings': '1' },
         h('style', null, CSS),
         h('p', { className: 'mrIntro' }, t('routingIntro')),
+        rows.length > 0 ? h('p', { className: 'mrNote' }, t('routingDragHint')) : null,
         h('div', { className: 'mrToolbar' },
           h('label', { className: 'mrToggle' },
             h('input', {
@@ -969,7 +1028,18 @@ window.__ModuleLoader__.load({
               h('span', { className: 'mrGroupName', title: row.name }, row.name),
               h('span', { className: 'mrChip' }, multiple ? t('routingProviders', { count: String(ordered.length) }) : t('routingSingleProvider'))),
             h('div', { className: 'mrOrder' },
-              ordered.map((entry, index) => h('div', { key: entry.provider, className: 'mrRow', 'data-provider': entry.provider },
+              ordered.map((entry, index) => h('div', {
+                key: entry.provider,
+                className: `mrRow${drag !== null && drag.variant === row.key && drag.provider === entry.provider ? ' mrRowDragging' : ''}${drag !== null && drag.variant === row.key && drag.over === entry.provider && drag.provider !== entry.provider ? ' mrRowDrop' : ''}`,
+                'data-provider': entry.provider,
+                draggable: !lock && !saving,
+                title: t('routingDragHint'),
+                onDragStart: event => beginDrag(row, entry.provider, event),
+                onDragOver: event => overRow(row, entry.provider, event),
+                onDrop: event => dropOn(row, entry.provider, event),
+                onDragEnd: () => setDrag(null),
+              },
+                h('span', { className: 'mrGrip', 'aria-hidden': 'true' }, '⋮⋮'),
                 h('span', { className: 'mrIdx' }, String(index + 1)),
                 h('span', { className: 'mrProv' }, entry.providerName,
                   entry.providerName !== entry.provider ? h('span', { className: 'mrProvId' }, entry.provider) : null),
@@ -3251,6 +3321,7 @@ window.__ModuleLoader__.load({
         readHiddenModels,
         normalizeRoutes,
         effectiveOrder,
+        reorderRoute,
         writeRouting,
         RoutingSettingsPage,
       },
