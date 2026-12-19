@@ -272,15 +272,14 @@ check('apply registers the dictionaries, the inline slot and the family-picker c
     assert.equal(typeof component, 'function')
     const face = entry.inject()
     assert.equal(typeof face.t, 'function')
+    assert.equal(typeof face.accountFace, 'function')
     if (index < 2) {
       assert.equal(entry.id, 'model-crew')
       assert.equal(entry.order, 100)
-      assert.equal(typeof face.accountFace, 'function')
     } else {
       assert.equal(entry.id, 'model-crew-routing')
       assert.equal(entry.order, 36)
       assert.equal(typeof entry.label, 'function')
-      assert.equal(typeof face.accountFace, 'function')
     }
   })
 })
@@ -324,8 +323,8 @@ check('internals exposes the documented contract surface', () => {
   const expected = [
     'NS', 'ENTRY_ID', 'MIXED_PROVIDER', 'MIXED_MODEL', 'PRIORITY_ORDER',
     'entriesOf', 'mixOfEntries', 'mixOf', 'modelsOf', 'isChatModel', 'effortsOf',
-    'effortStops', 'defaultEffortOf', 'routeKey', 'withModel', 'withSessionModels', 'isMixedRoute',
-    'mixedRouteSelected', 'currentStopIndex', 'priorityOf', 'chiefOf', 'recommendedModels', 'filterGroups',
+    'effortStops', 'defaultEffortOf', 'routeKey', 'withModel', 'isMixedRoute',
+    'mixedRouteSelected', 'currentStopIndex', 'priorityOf', 'chiefOf', 'filterGroups',
     'familyViewOf', 'filterFamilies',
     'orphanModels', 'sameSessions', 'inlineMixState', 'createMixWriter', 'createCatalogStore',
     'catalogStoreFor', 'createBalanceStore', 'balanceStoreFor', 'prettyGroupName',
@@ -341,9 +340,9 @@ check('internals exposes the documented contract surface', () => {
   assert.equal(internals.MIXED_PROVIDER, 'model-crew')
   assert.equal(internals.MIXED_MODEL, 'mixed')
   assert.ok(Array.isArray(internals.PRIORITY_ORDER))
-  for (const name of ['entriesOf', 'mixOf', 'withModel', 'withSessionModels', 'createMixWriter', 'createCatalogStore',
+  for (const name of ['entriesOf', 'mixOf', 'withModel', 'createMixWriter', 'createCatalogStore',
     'createBalanceStore', 'inlineMixState', 'filterGroups', 'familyViewOf', 'filterFamilies',
-    'orphanModels', 'priorityOf', 'chiefOf', 'recommendedModels', 'InlineEffortHost', 'EffortSelect']) {
+    'orphanModels', 'priorityOf', 'chiefOf', 'InlineEffortHost', 'EffortSelect']) {
     assert.equal(typeof internals[name], 'function', `internals.${name} must be a function`)
   }
 })
@@ -432,12 +431,12 @@ check('static: required mount point / switch / a11y / cache contracts are presen
   }
 })
 
-check('static: only row ticks, orphan removal, retry, quick pick and clear install onClick in the model menu; no search/group/root click', () => {
+check('static: only row ticks, orphan removal and the retry button install onClick; no search/group/root click', () => {
   // The routing settings page contributes its own onClick handlers; strip that
   // component before counting the model-menu panel's click sites.
   const panelOnly = CODE.replace(/function RoutingSettingsPage[\s\S]*?function mixedRouteSelected/, '')
   const clickSites = [...panelOnly.matchAll(/onClick:/g)].length
-  assert.equal(clickSites, 5, `expected 5 onClick sites in the model menu (row toggle + orphan removal + catalog retry + quick pick + clear all), found ${clickSites}`)
+  assert.equal(clickSites, 3, `expected 3 onClick sites (row toggle + orphan removal + catalog retry), found ${clickSites}`)
   assert.ok(!/h\('div',\s*\{\s*className:\s*'mcGroup'[^}]*onClick/.test(panelOnly))
   assert.ok(!/h\('input',\s*\{[\s\S]*?onClick/.test(panelOnly))
 })
@@ -483,20 +482,16 @@ check('i18n: required Chinese labels are exact', () => {
   // The user asked the selected row itself to read 混合模型; the route name and the
   // panel title now share the label instead of the old 自定义 / Custom.
   assert.equal(zh.mixRouteName, '混合模型')
-  assert.equal(zh.chiefBadge, '主回答')
-  assert.equal(zh.searchShortcut, '按 / 开始找')
-  assert.equal(zh.orphanGroup, '找不到的模型')
-  assert.ok(zh.orphanHint.includes('不在列表') && zh.orphanHint.includes('移出'), 'zh.orphanHint must explain missing models and how to remove them')
+  assert.equal(zh.chiefBadge, '总理')
+  assert.equal(zh.searchShortcut, '按 / 聚焦搜索')
+  assert.equal(zh.orphanGroup, '已不在当前目录')
+  assert.ok(zh.orphanHint.includes('不在当前目录') && zh.orphanHint.includes('隐藏'), 'zh.orphanHint must explain missing/hidden models')
   assert.equal(en.mixLabel, 'Model crew')
   assert.equal(en.mixRouteName, 'Model crew')
-  assert.equal(en.chiefBadge, 'Main')
-  assert.equal(en.searchShortcut, 'Press / to find')
-  assert.equal(en.orphanGroup, 'Models not found')
-  assert.ok(en.orphanHint.includes('hidden') && en.orphanHint.includes('remove'), 'en.orphanHint must explain hidden models and how to remove them')
-  assert.equal(zh.pickForMe, '一键帮我选好')
-  assert.equal(en.pickForMe, 'Pick for me')
-  assert.equal(zh.clearAllConfirm, '再点一次，全部清空')
-  assert.equal(en.clearAllConfirm, 'Tap again to clear all')
+  assert.equal(en.chiefBadge, 'Chief')
+  assert.equal(en.searchShortcut, 'Press / to focus search')
+  assert.equal(en.orphanGroup, 'Not in the current catalog')
+  assert.ok(en.orphanHint.includes('hidden') && en.orphanHint.includes('missing'), 'en.orphanHint must explain missing/hidden models')
   assert.ok(!JSON.stringify(zh).includes('自定义'), 'the old 自定义 label must be gone from the zh dictionary')
   assert.ok(!JSON.stringify(en).includes('"Custom"'), 'the old Custom label must be gone from the en dictionary')
 })
@@ -2652,8 +2647,7 @@ try {
     return row
   }
   const orphanBlock = tree => findAll(tree, node => node.type === 'div' && node.props['data-orphan-group'] === '1')[0]
-  const retryButtons = tree => findAll(tree, node => node.type === 'button'
-    && node.props.role === 'menuitem' && node.props.className === 'mcBtn')
+  const retryButtons = tree => findAll(tree, node => node.type === 'button' && node.props.role === 'menuitem')
   const searchInputs = tree => findAll(tree, node => node.type === 'input' && node.props.role === 'searchbox')
   const searchInputOf = tree => {
     const input = searchInputs(tree)[0]
@@ -2739,11 +2733,9 @@ try {
       }
       const pro = rowByModel(tree, 'deepseek-v4-pro')
       assert.ok(pro.props['aria-label'].includes('DeepSeek V4 Pro'))
-      assert.equal(pro.props['aria-label'], 'Add: DeepSeek V4 Pro')
+      assert.equal(pro.props['aria-label'], 'Include in mix: DeepSeek V4 Pro')
       assert.equal(findAll(tree, node => node.type === 'span' && node.props.className === 'mcChief').length, 0)
-      const chiefNone = findAll(tree, node => node.props.className === 'mcChiefLine mcChiefNone')
-      assert.equal(chiefNone.length, 1)
-      assert.equal(textOf(chiefNone[0]), en.chiefNone)
+      assert.equal(findAll(tree, node => node.props.className === 'mcChiefLine').length, 0)
       // The unticked row does not consume arrow keys and does not write.
       const event = press(runtime, 'deepseek-v4-pro', 'ArrowRight')
       assert.equal(event.preventCount, 0)
@@ -2753,65 +2745,6 @@ try {
       const vertical = press(runtime, 'deepseek-v4-pro', 'ArrowDown')
       assert.equal(vertical.preventCount, 0)
       assert.equal(ui.calls.length, 0)
-    } finally {
-      runtime.unmount()
-    }
-  })
-
-  await checkAsync('component: one-tap pick chooses two recommended models; clear all needs two taps', async () => {
-    assert.deepEqual(internals.recommendedModels(UI_GROUPS), [
-      { provider: 'google', model: 'gemini-4-neon', effort: '' },
-      { provider: 'deepseek-account', model: 'deepseek-v4-pro', effort: '' },
-    ], 'recommended models follow priority, skip the pseudo provider and non-chat models')
-    const ui = makeUiForm([])
-    const runtime = await mountCrew(ui.form)
-    try {
-      let tree = runtime.tree
-      const pick = findAll(tree, node => node.type === 'button' && node.props.className === 'mcQuickPrimary')[0]
-      assert.ok(pick !== undefined, 'the quick pick button must exist')
-      assert.equal(pick.props.disabled, false)
-      assert.equal(pick.props['aria-label'], 'Pick two recommended models for me')
-      pick.props.onClick({ currentTarget: pick })
-      await settle(runtime)
-      tree = runtime.tree
-      assert.deepEqual(
-        rowModels(tree).filter(model => rowByModel(tree, model).props['aria-checked']),
-        ['deepseek-v4-pro', 'gemini-4-neon'],
-        'the two recommended models are ticked after one tap',
-      )
-      assert.deepEqual(ui.snapshot().value.sessions, [
-        S('s1', [M('google', 'gemini-4-neon'), M('deepseek-account', 'deepseek-v4-pro')]),
-      ], 'the quick pick replaces the mix with the two recommended models')
-      assert.equal(findAll(tree, node => node.props.className === 'mcHelpersLine').map(textOf)[0], 'Also helping: 1')
-
-      // With a roster already in place, the first tap only asks before replacing it.
-      const pickAgain = findAll(tree, node => node.type === 'button' && node.props.className === 'mcQuickPrimary')[0]
-      pickAgain.props.onClick({ currentTarget: pickAgain })
-      await settle(runtime)
-      tree = runtime.tree
-      const armedPick = findAll(tree, node => node.type === 'button' && node.props.className === 'mcQuickPrimary')[0]
-      assert.equal(textOf(armedPick), 'Tap again to replace your models')
-      assert.equal(armedPick.props['aria-label'], 'Tap again to replace the current models with two recommended ones')
-      assert.equal(ui.calls.length, 1, 'the first tap must not replace yet')
-      armedPick.props.onClick({ currentTarget: armedPick })
-      await settle(runtime)
-      tree = runtime.tree
-      assert.equal(textOf(findAll(tree, node => node.type === 'button' && node.props.className === 'mcQuickPrimary')[0]), 'Pick for me')
-      assert.equal(ui.calls.length, 1, 'the same recommended roster needs no new write')
-
-      const clear = findAll(tree, node => node.type === 'button' && node.props.className === 'mcQuickGhost')[0]
-      assert.ok(clear !== undefined)
-      assert.equal(textOf(clear), 'Clear all')
-      clear.props.onClick({ currentTarget: clear })
-      await settle(runtime)
-      tree = runtime.tree
-      const armed = findAll(tree, node => node.type === 'button' && node.props.className === 'mcQuickGhost mcQuickDanger')[0]
-      assert.ok(armed !== undefined, 'the first tap only asks for confirmation')
-      assert.equal(textOf(armed), 'Tap again to clear all')
-      assert.equal(ui.snapshot().value.sessions.length, 1, 'the first tap must not clear yet')
-      armed.props.onClick({ currentTarget: armed })
-      await settle(runtime)
-      assert.deepEqual(ui.snapshot().value.sessions, [], 'the second tap clears the mix')
     } finally {
       runtime.unmount()
     }
@@ -2827,14 +2760,14 @@ try {
       let pro = rowByModel(tree, 'deepseek-v4-pro')
       assert.equal(pro.props['aria-checked'], true)
       assert.equal(pro.props['aria-keyshortcuts'], 'ArrowLeft ArrowRight')
-      assert.equal(pro.props['aria-label'], 'Remove: DeepSeek V4 Pro (thinks: High)')
+      assert.equal(pro.props['aria-label'], 'Remove from mix: DeepSeek V4 Pro (current reasoning effort: High)')
       assert.equal(effortRows(tree).length, 1)
       assert.equal(findAll(tree, node => node.type === 'span' && node.props.className === 'mcSaving').length, 1)
       const host = findAll(tree, node => node.type === internals.InlineEffortHost)[0]
       assert.ok(host !== undefined, 'the real codex slider host must be mounted for a multi-stop ticked model')
       assert.equal(host.props.activeId, 'high')
       assert.equal(host.props.disabled, false)
-      assert.equal(host.props.label, 'DeepSeek V4 Pro: how hard to think')
+      assert.equal(host.props.label, 'DeepSeek V4 Pro reasoning effort')
       assert.equal(host.props.groupName, 'Model crew')
       assert.equal(host.props.modelName, 'Model crew')
       assert.deepEqual(host.props.stops.map(stop => stop.id), ['low', 'high', 'max'])
@@ -2884,7 +2817,7 @@ try {
       assert.equal(currentValue(runtime.tree), 'Max')
       assert.equal(activeId(runtime.tree), 'max')
       assert.equal(ui.calls[before].ops[0].value[0].models[0].effort, 'max')
-      assert.equal(rowByModel(runtime.tree, 'deepseek-v4-pro').props['aria-label'], 'Remove: DeepSeek V4 Pro (thinks: Max)')
+      assert.equal(rowByModel(runtime.tree, 'deepseek-v4-pro').props['aria-label'], 'Remove from mix: DeepSeek V4 Pro (current reasoning effort: Max)')
 
       // At the top end the key is consumed but clamped: no extra write.
       event = press(runtime, 'deepseek-v4-pro', 'ArrowRight')
@@ -2935,7 +2868,7 @@ try {
       await settle(runtime)
       let tree = runtime.tree
       assert.equal(rowByModel(tree, 'kimi-k3.1-pro').props['aria-checked'], true)
-      assert.equal(rowByModel(tree, 'kimi-k3.1-pro').props['aria-label'], 'Remove: Kimi K3.1 Pro')
+      assert.equal(rowByModel(tree, 'kimi-k3.1-pro').props['aria-label'], 'Remove from mix: Kimi K3.1 Pro')
       assert.equal(rowByModel(tree, 'kimi-k3.1-pro').props['aria-keyshortcuts'], undefined)
       assert.equal(effortRows(tree).length, 0, 'a model without advertised stops gets no slider row')
       let before = ui.calls.length
@@ -2950,7 +2883,7 @@ try {
       await settle(runtime)
       tree = runtime.tree
       assert.equal(rowByModel(tree, 'gemini-4-neon').props['aria-checked'], true)
-      assert.equal(rowByModel(tree, 'gemini-4-neon').props['aria-label'], 'Remove: Gemini 4 Neon')
+      assert.equal(rowByModel(tree, 'gemini-4-neon').props['aria-label'], 'Remove from mix: Gemini 4 Neon')
       assert.equal(rowByModel(tree, 'gemini-4-neon').props['aria-keyshortcuts'], undefined)
       assert.equal(effortRows(tree).length, 0, 'a single-stop model gets no slider row')
       before = ui.calls.length
@@ -2977,7 +2910,7 @@ try {
       let tree = runtime.tree
       // DeepSeek Pro (priority 6) beats Flash (7).
       assert.equal(findAll(tree, node => node.type === 'span' && node.props.className === 'mcChief').length, 1)
-      assert.equal(findAll(tree, node => node.props.className === 'mcChiefLine').map(textOf)[0], 'Now answering: DeepSeek V4 Pro')
+      assert.equal(findAll(tree, node => node.props.className === 'mcChiefLine').map(textOf)[0], 'Chief: DeepSeek V4 Pro')
       let pro = rowByModel(tree, 'deepseek-v4-pro')
       assert.equal(findAll(pro, node => node.props.className === 'mcChief').length, 1)
       assert.equal(findAll(rowByModel(tree, 'deepseek-flash'), node => node.props.className === 'mcChief').length, 0)
@@ -2986,7 +2919,7 @@ try {
       click(runtime, 'gemini-4-neon')
       await settle(runtime)
       tree = runtime.tree
-      assert.equal(findAll(tree, node => node.props.className === 'mcChiefLine').map(textOf)[0], 'Now answering: Gemini 4 Neon')
+      assert.equal(findAll(tree, node => node.props.className === 'mcChiefLine').map(textOf)[0], 'Chief: Gemini 4 Neon')
       assert.equal(findAll(rowByModel(tree, 'gemini-4-neon'), node => node.props.className === 'mcChief').length, 1)
       assert.equal(findAll(rowByModel(tree, 'deepseek-v4-pro'), node => node.props.className === 'mcChief').length, 0)
 
@@ -2997,12 +2930,13 @@ try {
       assert.equal(rowByModel(tree, 'deepseek-v4-pro').props['aria-checked'], false)
       // Only the still-ticked two-stop Flash keeps a slider row; the unticked multi-stop Pro lost its own.
       assert.equal(effortRows(tree).length, 1)
-      assert.equal(findAll(effortRows(tree)[0], node => node.type === internals.InlineEffortHost)[0].props.label, 'DeepSeek Flash: how hard to think')
+      assert.equal(findAll(effortRows(tree)[0], node => node.type === internals.InlineEffortHost)[0].props.label, 'DeepSeek Flash reasoning effort')
       assert.ok(rowModels(tree).includes('deepseek-flash'))
       assert.ok(rowModels(tree).includes('gemini-4-neon'))
-      assert.equal(findAll(tree, node => node.props.className === 'mcChiefLine').map(textOf)[0], 'Now answering: Gemini 4 Neon')
+      assert.equal(findAll(tree, node => node.props.className === 'mcChiefLine').map(textOf)[0], 'Chief: Gemini 4 Neon')
       assert.equal(ui.snapshot().value.sessions[0].models.some(model => model.model === 'deepseek-v4-pro'), false)
-      assert.equal(findAll(tree, node => node.props.className === 'mcChiefLine mcChiefNone').length, 0)
+      assert.equal(findAll(tree, node => node.props.className === 'mcMixNone').length, 0)
+      assert.equal(findAll(tree, node => node.type === 'p' && node.props.className === 'mcNote').some(node => textOf(node) === 'Tick a model to include it in this conversation’s mix.'), false)
 
       // Untick the remaining models: the conversation entry disappears and the empty hint shows.
       click(runtime, 'deepseek-flash')
@@ -3011,10 +2945,9 @@ try {
       await settle(runtime)
       tree = runtime.tree
       assert.deepEqual(ui.snapshot().value.sessions, [])
-      const emptyChief = findAll(tree, node => node.props.className === 'mcChiefLine mcChiefNone')
-      assert.equal(emptyChief.length, 1)
-      assert.equal(textOf(emptyChief[0]), en.chiefNone)
+      assert.equal(findAll(tree, node => node.props.className === 'mcChiefLine').length, 0)
       assert.equal(findAll(tree, node => node.type === 'span' && node.props.className === 'mcChief').length, 0)
+      assert.equal(findAll(tree, node => node.type === 'p' && node.props.className === 'mcNote').map(textOf).includes('Tick a model to include it in this conversation’s mix.'), true)
       assert.equal(rowModels(tree).every(model => rowByModel(tree, model).props['aria-checked'] === false), true)
       assert.ok(ui.calls.length >= 4)
     } finally {
@@ -3034,18 +2967,20 @@ try {
       await settle(runtime)
       assert.equal(ui.calls.length, 0, 'a locked panel must not write')
       assert.equal(rowByModel(runtime.tree, 'deepseek-flash').props['aria-checked'], false)
-      assert.equal(findAll(runtime.tree, node => node.type === 'p' && node.props.className === 'mcNote').map(textOf).includes('Can only view, not change'), true)
+      assert.equal(findAll(runtime.tree, node => node.type === 'p' && node.props.className === 'mcNote').map(textOf).includes('Read-only'), true)
       assert.equal(findAll(runtime.tree, node => node.type === 'span' && node.props.className === 'mcSaving').length, 0)
     } finally {
       runtime.unmount()
     }
   })
 
-  await checkAsync('component: invalid or child sessions render nothing; non-mixed sessions show the entry hint', async () => {
+  await checkAsync('component: invalid session, child sessions and non-mixed routes render nothing', async () => {
     const mixed = { next: { provider: 'model-crew', model: 'mixed' } }
     const hiddenPropsList = [
       ['empty session id', { sessionId: '' }],
       ['whitespace session id', { sessionId: '   ' }],
+      ['non-mixed route', { useProjection: name => (name === 'modelSelection' ? { next: { provider: 'deepseek-account', model: 'deepseek-flash' } } : undefined) }],
+      ['no projection', { useProjection: undefined }],
       ['addressed child session', { useSession: () => true }],
       ['listed child session', { useSessions: () => true }],
     ]
@@ -3054,23 +2989,6 @@ try {
       const runtime = await mountCrew(ui.form, overrides)
       try {
         assert.equal(runtime.tree, null, `${label} must render nothing`)
-        assert.equal(ui.calls.length, 0, `${label} must not write`)
-      } finally {
-        runtime.unmount()
-      }
-    }
-    const hintPropsList = [
-      ['non-mixed route', { useProjection: name => (name === 'modelSelection' ? { next: { provider: 'deepseek-account', model: 'deepseek-flash' } } : undefined) }],
-      ['no projection', { useProjection: undefined }],
-    ]
-    for (const [label, overrides] of hintPropsList) {
-      const ui = makeUiForm([S('s1', [M('deepseek-account', 'deepseek-v4-pro')])])
-      const runtime = await mountCrew(ui.form, overrides)
-      try {
-        assert.equal(runtime.tree.props.className, 'mcCrew mcHintOnly', `${label} must show the entry hint`)
-        const hint = findAll(runtime.tree, node => node.type === 'p' && node.props.className === 'mcNote mcEntryHint')[0]
-        assert.equal(textOf(hint), en.entryHint)
-        assert.equal(findAll(runtime.tree, node => node.type === 'button').length, 0, `${label} hint must not be interactive`)
         assert.equal(ui.calls.length, 0, `${label} must not write`)
       } finally {
         runtime.unmount()
@@ -3101,9 +3019,9 @@ try {
       assert.equal(search.props.role, 'searchbox')
       assert.equal(search.props.className, 'mcSearch')
       assert.equal(search.props['aria-keyshortcuts'], '/')
-      assert.equal(search.props['aria-description'], 'Press / to find')
-      assert.equal(search.props.title, 'Press / to find')
-      assert.equal(search.props.placeholder, 'Find a model…')
+      assert.equal(search.props['aria-description'], 'Press / to focus search')
+      assert.equal(search.props.title, 'Press / to focus search')
+      assert.equal(search.props.placeholder, 'Search models…')
       assert.equal(search.props.value, '')
       assert.equal(tree.props.tabIndex, -1)
 
@@ -3171,7 +3089,7 @@ try {
       tree = rerender(runtime)
       assert.equal(rowModels(tree).length, 0)
       assert.equal(searchInputs(tree).length, 1, 'the search box stays visible while filtering')
-      assert.ok(findAll(tree, node => node.type === 'p' && node.props.className === 'mcNote').map(textOf).includes('No model found.'))
+      assert.ok(findAll(tree, node => node.type === 'p' && node.props.className === 'mcNote').map(textOf).includes('No matching models.'))
       assert.equal(orphanBlock(tree), undefined)
       // Clearing restores every row.
       searchInputOf(tree).props.onChange({ target: { value: '' } })
@@ -3204,7 +3122,7 @@ try {
       const block = orphanBlock(tree)
       assert.ok(block !== undefined, 'the orphan group must render')
       assert.equal(block.props.className, 'mcGroupBlock mcOrphanBlock')
-      assert.deepEqual(findAll(block, node => node.type === 'span' && node.props.className === 'mcGroupName').map(textOf), ['Models not found'])
+      assert.deepEqual(findAll(block, node => node.type === 'span' && node.props.className === 'mcGroupName').map(textOf), ['Not in the current catalog'])
       assert.equal(findAll(block, node => node.type === 'p' && node.props.className === 'mcNote mcOrphanHint').map(textOf)[0], en.orphanHint)
       assert.deepEqual(
         findAll(block, node => node.type === 'button' && node.props.role === 'switch').map(node => node.props['data-model-id']),
@@ -3216,16 +3134,16 @@ try {
       assert.equal(orphan.props['data-provider-id'], 'google')
       assert.equal(orphan.props.role, 'switch')
       assert.equal(orphan.props['aria-checked'], true)
-      assert.equal(orphan.props['aria-label'], 'Remove: gemini-4-hydrogen')
+      assert.equal(orphan.props['aria-label'], 'Remove from mix: gemini-4-hydrogen')
       assert.equal(orphan.props['aria-keyshortcuts'], undefined)
       assert.equal(orphan.props.className, 'mcRow mcRowOn mcRowOrphan')
-      assert.equal(orphan.props.title, 'gemini-4-hydrogen · Tap to remove')
+      assert.equal(orphan.props.title, 'gemini-4-hydrogen · Click to remove from the mix')
       assert.equal(orphan.props.disabled, false)
-      assert.equal(orphanRowByModel(tree, 'qwen3-embedding:latest').props['aria-label'], 'Remove: qwen3-embedding:latest')
+      assert.equal(orphanRowByModel(tree, 'qwen3-embedding:latest').props['aria-label'], 'Remove from mix: qwen3-embedding:latest')
 
       // The chief badge/count follow the full mix, orphan included: Gemini 4 Hydrogen (rank 2) beats Kimi (18).
-      assert.equal(findAll(tree, node => node.props.className === 'mcChiefLine').map(textOf)[0], 'Now answering: gemini-4-hydrogen')
-      assert.equal(findAll(tree, node => node.props.className === 'mcHelpersLine').map(textOf)[0], 'Also helping: 2')
+      assert.equal(findAll(tree, node => node.props.className === 'mcChiefLine').map(textOf)[0], 'Chief: gemini-4-hydrogen')
+      assert.equal(findAll(tree, node => node.type === 'span' && node.props.className === 'mcHeadCount').map(textOf)[0], '3 models')
       assert.equal(findAll(tree, node => node.type === 'span' && node.props.className === 'mcChief').length, 1)
       assert.equal(findAll(orphan, node => node.props.className === 'mcChief').length, 1)
       assert.equal(findAll(rowByModel(tree, 'kimi-k3.1-pro'), node => node.props.className === 'mcChief').length, 0)
@@ -3244,8 +3162,8 @@ try {
       assert.throws(() => rowByModel(tree, 'gemini-4-hydrogen'), /no switch row/)
       assert.ok(orphanBlock(tree) !== undefined)
       assert.deepEqual(orphanRows(tree).map(node => node.props['data-model-id']), ['qwen3-embedding:latest'])
-      assert.equal(findAll(tree, node => node.props.className === 'mcChiefLine').map(textOf)[0], 'Now answering: Kimi K3.1 Pro')
-      assert.equal(findAll(tree, node => node.props.className === 'mcHelpersLine').map(textOf)[0], 'Also helping: 1')
+      assert.equal(findAll(tree, node => node.props.className === 'mcChiefLine').map(textOf)[0], 'Chief: Kimi K3.1 Pro')
+      assert.equal(findAll(tree, node => node.type === 'span' && node.props.className === 'mcHeadCount').map(textOf)[0], '2 models')
       assert.equal(findAll(rowByModel(tree, 'kimi-k3.1-pro'), node => node.props.className === 'mcChief').length, 1)
       assert.equal(findAll(orphanRowByModel(tree, 'qwen3-embedding:latest'), node => node.props.className === 'mcChief').length, 0)
 
@@ -3257,8 +3175,8 @@ try {
       assert.equal(orphanBlock(tree), undefined, 'no orphan group once every ticked model is in the catalog')
       assert.equal(orphanRows(tree).length, 0)
       assert.equal(rowModels(tree).length, 4)
-      assert.equal(findAll(tree, node => node.props.className === 'mcChiefLine').map(textOf)[0], 'Now answering: Kimi K3.1 Pro')
-      assert.equal(findAll(tree, node => node.props.className === 'mcHelpersLine').length, 0)
+      assert.equal(findAll(tree, node => node.props.className === 'mcChiefLine').map(textOf)[0], 'Chief: Kimi K3.1 Pro')
+      assert.equal(findAll(tree, node => node.type === 'span' && node.props.className === 'mcHeadCount').map(textOf)[0], '1 models')
       assert.equal(ui.calls.length, 2)
       assert.equal(ui.calls[0].ops[0].value.length, 1)
     } finally {
@@ -3284,15 +3202,15 @@ try {
       assert.equal(searchInputs(tree).length, 0)
       const alert = findAll(tree, node => node.type === 'div' && node.props.role === 'alert')[0]
       assert.ok(alert !== undefined)
-      assert.ok(textOf(alert).includes('Could not load the model list.'))
+      assert.ok(textOf(alert).includes('Could not read the model catalog.'))
       assert.ok(textOf(alert).includes('catalog down'))
-      assert.equal(findAll(tree, node => node.props.className === 'mcChiefLine').map(textOf)[0], 'Now answering: deepseek-v9')
+      assert.equal(findAll(tree, node => node.props.className === 'mcChiefLine').map(textOf)[0], 'Chief: deepseek-v9')
       const retries = retryButtons(tree)
       assert.equal(retries.length, 1)
       assert.equal(retries[0].props.type, 'button')
       assert.equal(retries[0].props.role, 'menuitem')
       assert.equal(retries[0].props.disabled, undefined)
-      assert.equal(textOf(retries[0]), 'Try again')
+      assert.equal(textOf(retries[0]), 'Reload')
       // The root leaves Tab/Enter (host menuitem activation) untouched.
       for (const key of ['Enter', 'Tab']) {
         const event = rootKey(runtime, key, { target: retries[0] })
@@ -3309,11 +3227,11 @@ try {
       assert.equal(rowModels(tree).length, 5, '4 catalog rows + the ticked missing model')
       const orphan = orphanBlock(tree)
       assert.ok(orphan !== undefined)
-      assert.ok(textOf(orphan).includes('Models not found'))
-      assert.equal(orphanRowByModel(tree, 'deepseek-v9').props['aria-label'], 'Remove: deepseek-v9')
+      assert.ok(textOf(orphan).includes('Not in the current catalog'))
+      assert.equal(orphanRowByModel(tree, 'deepseek-v9').props['aria-label'], 'Remove from mix: deepseek-v9')
       assert.equal(findAll(orphanRowByModel(tree, 'deepseek-v9'), node => node.props.className === 'mcChief').length, 1, 'the lone orphan is the chief')
-      assert.equal(findAll(tree, node => node.props.className === 'mcChiefLine').map(textOf)[0], 'Now answering: deepseek-v9')
-      assert.equal(findAll(tree, node => node.props.className === 'mcHelpersLine').length, 0)
+      assert.equal(findAll(tree, node => node.props.className === 'mcChiefLine').map(textOf)[0], 'Chief: deepseek-v9')
+      assert.equal(findAll(tree, node => node.type === 'span' && node.props.className === 'mcHeadCount').map(textOf)[0], '1 models')
     } finally {
       runtime.unmount()
     }
@@ -3339,7 +3257,7 @@ try {
       assert.equal(rowModels(tree).length, 4)
       const warn = findAll(tree, node => node.type === 'div' && node.props.className === 'mcNote mcNoteWarn')
       assert.equal(warn.length, 1)
-      assert.ok(textOf(warn[0]).includes('Could not refresh. Showing the last list.'))
+      assert.ok(textOf(warn[0]).includes('Refresh failed; showing the last loaded catalog.'))
       assert.equal(findAll(tree, node => node.type === 'div' && node.props.role === 'alert').length, 0)
       const retries = retryButtons(tree)
       assert.equal(retries.length, 1)
@@ -3373,7 +3291,7 @@ try {
       assert.equal(findAll(tree, node => node.type === 'div' && node.props.role === 'alert').length, 0)
       const warn = findAll(tree, node => node.type === 'div' && node.props.className === 'mcNote mcNoteWarn')
       assert.equal(warn.length, 1)
-      assert.ok(textOf(warn[0]).includes('Some models could not be loaded: Bad Provider'))
+      assert.ok(textOf(warn[0]).includes('Some provider catalogs failed to load: Bad Provider'))
       const retries = retryButtons(tree)
       assert.equal(retries.length, 1)
       assert.equal(retries[0].props.role, 'menuitem')
@@ -3396,8 +3314,8 @@ try {
     try {
       const tree = searchRuntime.tree
       const input = searchInputOf(tree)
-      assert.equal(input.props.title, '按 / 开始找')
-      assert.equal(input.props['aria-description'], '按 / 开始找')
+      assert.equal(input.props.title, '按 / 聚焦搜索')
+      assert.equal(input.props['aria-description'], '按 / 聚焦搜索')
       assert.equal(input.props['aria-keyshortcuts'], '/')
       const event = rootKey(searchRuntime, '/', { target: rowByModel(tree, 'deepseek-v4-pro') })
       assert.equal(event.preventCount, 1)
@@ -3415,15 +3333,15 @@ try {
       const tree = runtime.tree
       const block = orphanBlock(tree)
       assert.ok(block !== undefined)
-      assert.deepEqual(findAll(block, node => node.type === 'span' && node.props.className === 'mcGroupName').map(textOf), ['找不到的模型'])
+      assert.deepEqual(findAll(block, node => node.type === 'span' && node.props.className === 'mcGroupName').map(textOf), ['已不在当前目录'])
       assert.equal(findAll(block, node => node.type === 'p' && node.props.className === 'mcNote mcOrphanHint').map(textOf)[0], zh.orphanHint)
       assert.deepEqual(orphanRows(tree).map(node => node.props['data-model-id']), ['qwen3-embedding:latest', 'gemini-4-hydrogen'])
-      assert.equal(orphanRowByModel(tree, 'qwen3-embedding:latest').props['aria-label'], '移出：qwen3-embedding:latest')
-      assert.equal(orphanRowByModel(tree, 'qwen3-embedding:latest').props.title, 'qwen3-embedding:latest · 点一下移出')
-      assert.equal(orphanRowByModel(tree, 'gemini-4-hydrogen').props['aria-label'], '移出：gemini-4-hydrogen')
+      assert.equal(orphanRowByModel(tree, 'qwen3-embedding:latest').props['aria-label'], '从混合中移除：qwen3-embedding:latest')
+      assert.equal(orphanRowByModel(tree, 'qwen3-embedding:latest').props.title, 'qwen3-embedding:latest · 点击取消勾选，移出混合')
+      assert.equal(orphanRowByModel(tree, 'gemini-4-hydrogen').props['aria-label'], '从混合中移除：gemini-4-hydrogen')
       // Gemini 4 Hydrogen (rank 2) is the chief, and it is an orphan row.
-      assert.equal(findAll(tree, node => node.props.className === 'mcChiefLine').map(textOf)[0], '现在由 gemini-4-hydrogen 主回答')
-      assert.equal(findAll(tree, node => node.props.className === 'mcHelpersLine').map(textOf)[0], '还有 1 个模型帮忙')
+      assert.equal(findAll(tree, node => node.props.className === 'mcChiefLine').map(textOf)[0], '总理：gemini-4-hydrogen')
+      assert.equal(findAll(tree, node => node.type === 'span' && node.props.className === 'mcHeadCount').map(textOf)[0], '2 个模型')
       assert.equal(findAll(orphanRowByModel(tree, 'gemini-4-hydrogen'), node => node.props.className === 'mcChief').length, 1)
     } finally {
       runtime.unmount()
@@ -3513,7 +3431,7 @@ try {
       assert.equal(findAll(flash, node => node.type === 'span' && node.props.className === 'mcRowBalance').map(textOf)[0], '¥12.50', 'provider balance is shown on the row')
       assert.equal(findAll(flash, node => node.type === 'span' && node.props.className === 'mcChief').length, 1)
       const chiefLines = findAll(tree, node => node.type === 'p' && node.props.className === 'mcChiefLine').map(textOf)
-      assert.deepEqual(chiefLines, ['Now answering: DeepSeek Flash - DeepSeek 账号'], 'chief line uses the same display name')
+      assert.deepEqual(chiefLines, ['Chief: DeepSeek Flash - DeepSeek 账号'], 'chief line uses the same display name')
       assert.deepEqual(
         findAll(tree, node => node.type === 'span' && node.props.className === 'mcRowBalance').map(textOf),
         ['¥12.50', '¥12.50', '¥8.50', '$1.25'],
@@ -3530,7 +3448,7 @@ try {
       searchInputOf(runtime.tree).props.onChange({ target: { value: 'no-such-model' } })
       await settle(runtime)
       assert.equal(findAll(runtime.tree, node => node.type === 'button' && node.props.role === 'switch').length, 0)
-      assert.ok(findAll(runtime.tree, node => node.type === 'p' && node.props.className === 'mcNote').some(node => textOf(node) === 'No model found.'))
+      assert.ok(findAll(runtime.tree, node => node.type === 'p' && node.props.className === 'mcNote').some(node => textOf(node) === 'No matching models.'))
     } finally {
       if (runtime !== undefined) runtime.unmount()
       if (had) globalThis.window.__dshModelFamilyPicker = previous
@@ -3559,14 +3477,14 @@ try {
       stops: [{ id: 'low', name: 'Low' }, { id: 'high', name: 'High' }],
       activeId: 'high',
       disabled: false,
-      label: 'DeepSeek V4 Pro: how hard to think',
+      label: 'DeepSeek V4 Pro reasoning effort',
       onChange: value => changes.push(value),
     })
     assert.equal(element.type, 'select')
     assert.equal(element.props.className, 'mcSelect')
     assert.equal(element.props.value, 'high')
     assert.equal(element.props.disabled, false)
-    assert.equal(element.props['aria-label'], 'DeepSeek V4 Pro: how hard to think')
+    assert.equal(element.props['aria-label'], 'DeepSeek V4 Pro reasoning effort')
     const options = findAll(element, node => node.type === 'option')
     assert.deepEqual(options.map(option => option.props.value), ['low', 'high'])
     assert.deepEqual(options.map(textOf), ['Low', 'High'])

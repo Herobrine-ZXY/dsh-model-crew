@@ -209,6 +209,14 @@ check('without a routing config the picker keeps the provider-level list (no col
   assert.equal(choices.some(choice => choice.routed === true), false)
 })
 
+check('mixed route selection is detected for the keep-menu-open flow', () => {
+  assert.equal(typeof internals.isCrewSelection, 'function', 'family picker must expose the mixed-selection check')
+  assert.equal(internals.isCrewSelection({ provider: 'model-crew', model: 'mixed' }), true)
+  assert.equal(internals.isCrewSelection({ provider: 'deepseek-account', model: 'deepseek-flash' }), false)
+  assert.equal(internals.isCrewSelection(null), false)
+  assert.equal(internals.isCrewSelection(undefined), false)
+})
+
 console.log(`family-picker runtime checks: ${checks}  failures: ${failures.length}`)
 for (const failure of failures) console.log(`FAIL ${failure}`)
 process.exit(failures.length === 0 ? 0 : 1)

@@ -15,7 +15,7 @@
  * live `config` reference without remounting, and every tool call reads the
  * current value.
  *
- * The request route runs on the conversation's chief ("主回答模型"): the ticked model
+ * The request route runs on the conversation's chief ("总理"): the ticked model
  * with the highest priority in PRIORITY_ORDER, falling back to the deployment
  * default when the mix is empty. The same chief is what the prompt section and
  * the model menu show, so "who answers me" never depends on tick order alone.
@@ -65,8 +65,8 @@ export const MENU_HINT = '模型下拉 → 混合模型'
 
 /** Messages shared by the tools and the route adapter. */
 export const MESSAGES = {
-  emptyMix: `本会话还没有混合名单。请在「${MENU_HINT}」里点一下要一起用的模型，或点「一键帮我选好」。`,
-  noTarget: `混合模型还没有可用的回答模型：请在「${MENU_HINT}」里点「一键帮我选好」，或先选一个默认模型。`,
+  emptyMix: `本会话还没有混合名单。请在「${MENU_HINT}」里勾选要参与的模型。`,
+  noTarget: `混合模型还没有可用的转发目标：请在「${MENU_HINT}」里勾选模型，或先设置一个部署默认模型。`,
   noLlm: '混合模型需要 LLM 服务来转发请求。',
   cancelled: 'crew_ask 已取消。',
   subagentOnly: '子代理不参与混合分派：请直接完成你的任务，或把需要协作的部分交给父智能体。',
@@ -617,8 +617,8 @@ async function assertRoute(ctx, target, signal) {
     // not a stale mix; never wrap it into a "re-pick the model" message.
     if (signal !== undefined && signal !== null && signal.aborted === true) throw abortError(signal)
     throw new Error(
-      `这个模型现在用不了。请回到「${MENU_HINT}」重新点一下模型。`
-      + `详细：混合名单指向 ${target.provider}/${target.model}，但当前 LLM 注册表解析不了它（${messageOf(error)}）。`,
+      `混合名单指向 ${target.provider}/${target.model}，但当前 LLM 注册表解析不了它（${messageOf(error)}）。`
+      + `请回到「${MENU_HINT}」重新勾选。`,
     )
   }
   const requestedEffort = effortOf(target)
@@ -626,15 +626,14 @@ async function assertRoute(ctx, target, signal) {
   const offered = offeredEfforts(info)
   if (offered.length === 0) {
     throw new Error(
-      `这个模型没有可以调的「想得多仔细」档位。请回到「${MENU_HINT}」重新选档（或选「默认」）。`
-      + `详细：名单给 ${target.provider}/${target.model} 选的「想得多仔细」"${requestedEffort}"，但该型号没有可用的档位。`,
+      `名单给 ${target.provider}/${target.model} 设了推理等级 "${requestedEffort}"，但该型号没有公布可用的推理档位。`
+      + `请回到「${MENU_HINT}」重新选档（或选「默认」）。`,
     )
   }
   if (offered.some(effort => effort.id === requestedEffort)) return
   throw new Error(
-    `这个模型的「想得多仔细」选得不对。请回到「${MENU_HINT}」重新选档。`
-    + `详细：名单给 ${target.provider}/${target.model} 选的「想得多仔细」"${requestedEffort}" 不在它支持的档位里。`
-    + `支持的档位：${offered.map(effort => effort.id).join(', ')}。`,
+    `名单给 ${target.provider}/${target.model} 设的推理等级 "${requestedEffort}" 不在它公布的档位里。`
+    + `支持的档位：${offered.map(effort => effort.id).join(', ')}。请回到「${MENU_HINT}」重新选档。`,
   )
 }
 
@@ -1013,11 +1012,11 @@ function profileOf(modelId) {
 }
 
 /**
- * Chief ("主回答模型") / routing priority order the user asked for: Gemini first,
+ * Chief ("总理") / routing priority order the user asked for: Gemini first,
  * then Grok, then DeepSeek Pro, DeepSeek Flash and the rest of the table.
  * Lower index wins; models outside the table rank last and keep tick order.
  *
- * This exact list is mirrored in client.js (for the "主回答模型" badge) and the
+ * This exact list is mirrored in client.js (for the "总理" badge) and the
  * integration test asserts both copies agree — keep the two in sync.
  */
 const PRIORITY_ORDER = [
@@ -1088,7 +1087,7 @@ function bestFor(mix, dimension) {
 }
 
 /**
- * The orchestrator ("主回答模型") of one mix: the highest-priority ticked model in
+ * The orchestrator ("总理") of one mix: the highest-priority ticked model in
  * PRIORITY_ORDER; ties keep the order the user ticked them in.
  * @param {ReturnType<typeof mixOf>} mix - this conversation's ticked models.
  * @returns {ReturnType<typeof mixOf>[number]|undefined} the chief, if any.
@@ -1126,7 +1125,7 @@ export function rosterText(mix) {
         || left.index - right.index
     })
   const lines = ranked.map(entry => {
-    const role = entry.target === chief ? '主回答模型（orchestrator）' : '成员'
+    const role = entry.target === chief ? '总理（orchestrator）' : '成员'
     const strong = strengthsOf(entry.profile).join('、') || '无突出强项'
     const weak = weaknessesOf(entry.profile).join('、')
     return `- ${entry.target.model} → ${routeOf(entry.target)} | ${role}`
@@ -1164,7 +1163,7 @@ function buildTools(ctx, config) {
         const chief = pickChief(mix)
         const current = currentRouteOf(exec.agent)
         const currentNote = current === undefined ? '' : `；当前主模型：${displayRouteOf(current)}`
-        return `本会话混合名单（${mix.length} 个模型；主回答模型：${chief.model}${currentNote}）：\n${rosterText(mix)}`
+        return `本会话混合名单（${mix.length} 个模型；总理：${chief.model}${currentNote}）：\n${rosterText(mix)}`
       },
     },
     {
@@ -1428,15 +1427,15 @@ export function apply(ctx, config = {}) {
       const priorityHint = 'Gemini → Grok → DeepSeek Pro → DeepSeek Flash → 其他'
       const lead = isMixedSelection(current)
         ? 'Model Crew — 这是一场多模型协作。用户在模型下拉的「混合模型」分组里勾选了下面这些模型；'
-          + `按优先级（${priorityHint}）选出的主回答模型（orchestrator）是 ${chief.model}，也就是你自己：`
+          + `按优先级（${priorityHint}）选出的总理（orchestrator）是 ${chief.model}，也就是你自己：`
           + '本次请求由你执行，其他模型由你分派。\n'
         : current === undefined
           ? 'Model Crew — 这是一场多模型协作。用户勾选的混合名单如下；'
-            + `按优先级（${priorityHint}）选出的主回答模型（orchestrator）是 ${chief.model}。`
+            + `按优先级（${priorityHint}）选出的总理（orchestrator）是 ${chief.model}。`
             + '当会话走「混合模型」路由时由它执行主请求并统筹分派；否则由当前主模型统筹，'
             + '用 `crew_ask` / `crew_spawn` 把子任务分给名单里的模型。\n'
           : `Model Crew — 当前会话主模型是 ${displayRouteOf(current)}（不是混合模型路由），下面的名单用于分派子任务；`
-            + `名单里的主回答模型是 ${chief.model}（当会话切回混合路由时由它执行主请求）。`
+            + `名单里的总理是 ${chief.model}（当会话切回混合路由时由它执行主请求）。`
             + '你可以用 `crew_ask` / `crew_spawn` 把适合的子任务交给名单里的模型，但本次主回复由当前主模型完成。\n'
       return lead
         + `${rosterText(mix)}\n`
@@ -1446,7 +1445,7 @@ export function apply(ctx, config = {}) {
         + '3) 收口：子代理完成后会向你汇报，你校核、合并，再统一用流式回复用户；\n'
         + '4) 一句话能答完的简单请求不要为了分派而分派；名单里只有一个模型时，除确实需要并行或第二意见外，直接自己完成。\n'
         + '重活（架构、复杂推理、代码实现与评审）给最强的；轻活（摘要、提取、翻译、批量小任务）给最快的。'
-        + '名单里每个模型都带着用户选的「想得多仔细」档位（`@` 后的值）；同一型号档位越高越适合难题，'
+        + '名单里每个模型都带着用户选的「推理等级」档位（`@` 后的值）；同一型号档位越高越适合难题，'
         + '简单任务优先用低档或较快的模型，不要一律用最高档。'
         + '需要一次性答案用 `crew_ask`，需要动手或多步用 `crew_spawn`。汇报时说明哪个模型做了哪部分。'
         + '名单外的模型不可用；名单变化后用 `crew_list` 重读。'

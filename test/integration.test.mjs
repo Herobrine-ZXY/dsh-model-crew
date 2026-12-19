@@ -419,10 +419,10 @@ await checkAsync('integration: crew_list names the chief the client shows and th
   const text = await list.execute({}, execAt('s1'))
   assert.ok(typeof text === 'string')
   assert.ok(text.includes('混合名单（2 个模型'), 'crew_list must report the mix size in Chinese')
-  assert.ok(text.includes('主回答模型：deepseek-v4-pro'), 'chief must be DeepSeek Pro')
+  assert.ok(text.includes('总理：deepseek-v4-pro'), 'chief must be DeepSeek Pro')
   assert.ok(text.includes('deepseek-flash'), 'every ticked model must be listed')
   assert.ok(text.includes(roster), 'crew_list must embed the shared roster block')
-  assert.ok(text.includes('主回答模型（orchestrator）'), 'the chief role label must be present')
+  assert.ok(text.includes('总理（orchestrator）'), 'the chief role label must be present')
   assert.ok(!text.includes('当前主模型'), 'no current-model note when the agent exposes no selection')
 
   // The current-model note appears when the agent exposes its selection.
@@ -514,7 +514,7 @@ await checkAsync('integration: the prompt section names the same chief for mixed
   assert.ok(mixedText.includes('Model Crew'), 'prompt must identify the crew section')
   assert.ok(mixedText.includes('用户在模型下拉的「混合模型」分组里勾选了'), 'mixed prompt must point at the 混合模型 menu group')
   assert.ok(!mixedText.includes('自定义'), 'the old 自定义 menu path must be gone from the mixed prompt')
-  assert.ok(mixedText.includes('主回答模型（orchestrator）是 deepseek-v4-pro'), 'mixed prompt must name the chief the panel badges')
+  assert.ok(mixedText.includes('总理（orchestrator）是 deepseek-v4-pro'), 'mixed prompt must name the chief the panel badges')
   assert.ok(mixedText.includes('也就是你自己'), 'mixed prompt must tell the chief it runs this turn')
   assert.ok(mixedText.includes('Gemini → Grok → DeepSeek Pro → DeepSeek Flash'), 'priority hint stays in the prompt')
   assert.ok(mixedText.includes(roster), 'prompt embeds the shared roster block')
@@ -524,12 +524,12 @@ await checkAsync('integration: the prompt section names the same chief for mixed
   const realText = promptTextFor(main, 's1', { selection: { provider: 'deepseek-account', model: 'deepseek-flash' } })
   assert.ok(realText.includes('不是混合模型路由'), 'non-mixed prompt must explain who runs the turn')
   assert.ok(realText.includes('当前会话主模型是 deepseek-account/deepseek-flash'), 'non-mixed prompt names the current main model')
-  assert.ok(realText.includes('名单里的主回答模型是 deepseek-v4-pro'), 'non-mixed prompt still names the crew chief')
+  assert.ok(realText.includes('名单里的总理是 deepseek-v4-pro'), 'non-mixed prompt still names the crew chief')
   assert.ok(realText.includes(roster))
   assert.ok(!realText.includes('自定义'), 'the old 自定义 label must be gone from the non-mixed prompt')
 
   const noSelectionText = promptTextFor(main, 's1')
-  assert.ok(noSelectionText.includes('主回答模型（orchestrator）是 deepseek-v4-pro'))
+  assert.ok(noSelectionText.includes('总理（orchestrator）是 deepseek-v4-pro'))
   assert.ok(noSelectionText.includes('当会话走「混合模型」路由时由它执行主请求'))
 
   // Children and conversations without a mix get no crew prompt at all.
@@ -554,7 +554,7 @@ await checkAsync('integration: fixable errors point at the new 模型下拉 → 
   await assert.rejects(
     () => ask.execute({ model: 'deepseek-flash', prompt: 'hi' }, execAt('s1')),
     error => {
-      assert.ok(error.message.includes('不在它支持的档位里'), error.message)
+      assert.ok(error.message.includes('不在它公布的档位里'), error.message)
       assert.ok(error.message.includes('模型下拉 → 混合模型'), error.message)
       assert.ok(error.message.includes(host.MENU_HINT), error.message)
       assert.ok(!error.message.includes('自定义'), error.message)
@@ -597,8 +597,8 @@ await checkAsync('integration: unticking pro makes flash the chief, and removing
 
   const listText = await list.execute({}, execAt('s1'))
   assert.ok(listText.includes('混合名单（1 个模型'), listText)
-  assert.ok(listText.includes('主回答模型：deepseek-flash'), 'flash becomes chief after pro is unticked')
-  assert.ok(!listText.includes('主回答模型：deepseek-v4-pro'), 'the old chief must be gone')
+  assert.ok(listText.includes('总理：deepseek-flash'), 'flash becomes chief after pro is unticked')
+  assert.ok(!listText.includes('总理：deepseek-v4-pro'), 'the old chief must be gone')
   assert.ok(!listText.includes('deepseek-v4-pro'), 'the cancelled seat must not be listed')
 
   // crew_ask now routes to flash and refuses pro.
@@ -615,8 +615,8 @@ await checkAsync('integration: unticking pro makes flash the chief, and removing
 
   // The prompt names flash as chief for the mixed route.
   const promptText = promptTextFor(main, 's1', { selection: { provider: 'model-crew', model: 'mixed' } })
-  assert.ok(promptText.includes('主回答模型（orchestrator）是 deepseek-flash'), promptText)
-  assert.ok(!promptText.includes('主回答模型（orchestrator）是 deepseek-v4-pro'))
+  assert.ok(promptText.includes('总理（orchestrator）是 deepseek-flash'), promptText)
+  assert.ok(!promptText.includes('总理（orchestrator）是 deepseek-v4-pro'))
 
   // Untick the last remaining model: the writer drops the conversation entry.
   await writeModel(mainWriter, 's1', M('deepseek-account', 'deepseek-flash'), false)
@@ -670,8 +670,8 @@ await checkAsync('integration: each conversation keeps its own mix, chief and ro
 
   const s1Text = await list.execute({}, execAt('s1'))
   const s2Text = await list.execute({}, execAt('s2'))
-  assert.ok(s1Text.includes('混合名单（2 个模型') && s1Text.includes('主回答模型：deepseek-v4-pro'), s1Text)
-  assert.ok(s2Text.includes('混合名单（2 个模型') && s2Text.includes('主回答模型：gemini-4-neon'), s2Text)
+  assert.ok(s1Text.includes('混合名单（2 个模型') && s1Text.includes('总理：deepseek-v4-pro'), s1Text)
+  assert.ok(s2Text.includes('混合名单（2 个模型') && s2Text.includes('总理：gemini-4-neon'), s2Text)
   assert.ok(!s1Text.includes('kimi-k3.1-pro') && !s1Text.includes('gemini-4-neon'), 's1 must not list s2 models')
   assert.ok(!s2Text.includes('deepseek-v4-pro') && !s2Text.includes('deepseek-flash'), 's2 must not list s1 models')
 
@@ -706,10 +706,10 @@ await checkAsync('integration: each conversation keeps its own mix, chief and ro
   // Prompt section follows the calling session too.
   const s1Prompt = promptTextFor(state, 's1', { selection: { provider: 'model-crew', model: 'mixed' } })
   const s2Prompt = promptTextFor(state, 's2', { selection: { provider: 'model-crew', model: 'mixed' } })
-  assert.ok(s1Prompt.includes('主回答模型（orchestrator）是 deepseek-v4-pro'), s1Prompt)
-  assert.ok(s2Prompt.includes('主回答模型（orchestrator）是 gemini-4-neon'), s2Prompt)
-  assert.ok(!s1Prompt.includes('主回答模型（orchestrator）是 gemini-4-neon'))
-  assert.ok(!s2Prompt.includes('主回答模型（orchestrator）是 deepseek-v4-pro'))
+  assert.ok(s1Prompt.includes('总理（orchestrator）是 deepseek-v4-pro'), s1Prompt)
+  assert.ok(s2Prompt.includes('总理（orchestrator）是 gemini-4-neon'), s2Prompt)
+  assert.ok(!s1Prompt.includes('总理（orchestrator）是 gemini-4-neon'))
+  assert.ok(!s2Prompt.includes('总理（orchestrator）是 deepseek-v4-pro'))
 
   // Client and host read the same per-session data back.
   for (const sessionId of ['s1', 's2', 's3']) {

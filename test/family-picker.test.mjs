@@ -122,6 +122,12 @@ check('dsh-model-crew registers the same panel in the shipped and family-picker 
   expectMatch(crew, /order: 100,/, 'panel registration must keep order 100')
 })
 
+check('selecting the mixed route keeps the menu open and returns to the roster panel', () => {
+  expectMatch(picker, /const isCrewSelection = \(selection\) =>/, 'missing mixed-selection detector')
+  expectMatch(picker, /if \(isCrewSelection\(selection\)\) \{ showCrewPanel\(\); return \}/, 'selecting the mixed route must return to the roster panel instead of closing')
+  expectMatch(picker, /const showCrewPanel = React\.useCallback\(\(\) => \{[\s\S]*?setPane\(`root`\)/, 'showCrewPanel must return to the root menu')
+})
+
 check('family picker integration has no debug logging and keeps the model-crew special case local', () => {
   expectNoMatch(picker, /dsh-model-family-picker\] debug/, 'debug logging left behind')
   expectNoMatch(picker, /conversation\.input\.model\.pane`\s*,/, 'detail pane still renders the shipped pane slot')

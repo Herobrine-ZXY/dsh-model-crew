@@ -764,14 +764,14 @@ check('pickChief accepts entries without an effort field', () => {
 check('rosterText puts the chief first and labels chief and members', () => {
   const mix = [picked('deepseek-account', 'deepseek-flash'), picked('deepseek-account', 'deepseek-v4-pro', 'max')]
   const lines = rosterText(mix).split('\n')
-  assert.ok(lines[0].startsWith('- deepseek-v4-pro → deepseek-account/deepseek-v4-pro @ max | 主回答模型（orchestrator） | 强项：'))
+  assert.ok(lines[0].startsWith('- deepseek-v4-pro → deepseek-account/deepseek-v4-pro @ max | 总理（orchestrator） | 强项：'))
   assert.ok(lines[1].startsWith('- deepseek-flash → deepseek-account/deepseek-flash | 成员 | 强项：'))
 })
 
 check('rosterText includes strengths, weaknesses and routes', () => {
   const mix = [picked('deepseek-account', 'deepseek-v4-pro', 'max'), picked('deepseek-account', 'deepseek-flash')]
   const text = rosterText(mix)
-  assert.match(text, /主回答模型（orchestrator）/)
+  assert.match(text, /总理（orchestrator）/)
   assert.match(text, /强项：语言理解、数学推理/)
   assert.match(text, /弱项：多模态/)
   assert.match(text, /强项：语言理解、代码生成、工具调用/)
@@ -795,7 +795,7 @@ check('rosterText routes every capability dimension to the best model in the mix
 check('rosterText handles models outside the profile table', () => {
   const text = rosterText([picked('p', 'unknown-x'), picked('p', 'mystery-y')])
   const lines = text.split('\n')
-  assert.ok(lines[0].startsWith('- unknown-x → p/unknown-x | 主回答模型（orchestrator） | 强项：无突出强项'))
+  assert.ok(lines[0].startsWith('- unknown-x → p/unknown-x | 总理（orchestrator） | 强项：无突出强项'))
   assert.ok(lines[1].startsWith('- mystery-y → p/mystery-y | 成员 | 强项：无突出强项'))
   assert.equal(text.includes('弱项：'), false)
   assert.ok(text.includes('- 多模态 → unknown-x'))
@@ -1912,7 +1912,7 @@ await checkAsync('stream refuses with MESSAGES.noTarget when the mix is empty an
     assert.equal(error.message, MESSAGES.noTarget)
     return true
   })
-  assert.match(MESSAGES.noTarget, /还没有可用的回答模型/)
+  assert.match(MESSAGES.noTarget, /还没有可用的转发目标/)
   assert.ok(MESSAGES.noTarget.includes(MENU_HINT))
 })
 
@@ -2206,7 +2206,7 @@ await checkAsync('assertRoute rejects an unresolvable route before starting a ch
     assert.match(error.message, /解析不了它/)
     assert.match(error.message, /unknown provider ghost/)
     assert.ok(error.message.includes(MENU_HINT))
-    assert.match(error.message, /请回到「模型下拉 → 混合模型」重新点一下模型/)
+    assert.match(error.message, /请回到「模型下拉 → 混合模型」重新勾选/)
     assert.equal(error.message.includes('自定义'), false)
     return true
   })
@@ -2229,8 +2229,8 @@ await checkAsync('assertRoute also rejects an unresolvable route for crew_spawn'
 await checkAsync('assertRoute rejects an effort the model does not offer and lists the supported levels', async () => {
   const state = setup({ models: [picked('deepseek-account', 'deepseek-flash', 'ultra')] })
   await assert.rejects(state.ask.execute({ model: 'deepseek-flash', prompt: 'x' }, execAt('s1')), error => {
-    assert.match(error.message, /名单给 deepseek-account\/deepseek-flash 选的「想得多仔细」"ultra"/)
-    assert.match(error.message, /不在它支持的档位里/)
+    assert.match(error.message, /名单给 deepseek-account\/deepseek-flash 设的推理等级 "ultra"/)
+    assert.match(error.message, /不在它公布的档位里/)
     assert.match(error.message, /支持的档位：low, high/)
     assert.ok(error.message.includes(MENU_HINT))
     assert.match(error.message, /请回到「模型下拉 → 混合模型」重新选档/)
@@ -2248,8 +2248,8 @@ await checkAsync('assertRoute rejects an effort when the model publishes no reas
   await assert.rejects(
     state.spawn.execute({ model: 'deepseek-flash', prompt: 'x', description: 'x', name: 'coder' }, execAt('s1')),
     error => {
-      assert.match(error.message, /名单给 deepseek-account\/deepseek-flash 选的「想得多仔细」"max"/)
-      assert.match(error.message, /没有可用的档位/)
+      assert.match(error.message, /名单给 deepseek-account\/deepseek-flash 设了推理等级 "max"/)
+      assert.match(error.message, /没有公布可用的推理档位/)
       assert.equal(error.message.includes('支持的档位：'), false)
       assert.ok(error.message.includes(MENU_HINT))
       assert.match(error.message, /请回到「模型下拉 → 混合模型」重新选档（或选「默认」）/)
@@ -2268,7 +2268,7 @@ await checkAsync('assertRoute treats malformed effort rows as no published level
       reasoning: { efforts: [null, { id: '' }, { id: 5 }], defaultEffort: 'low' },
     }),
   })
-  await assert.rejects(state.ask.execute({ model: 'deepseek-flash', prompt: 'x' }, execAt('s1')), /没有可用的档位/)
+  await assert.rejects(state.ask.execute({ model: 'deepseek-flash', prompt: 'x' }, execAt('s1')), /没有公布可用的推理档位/)
   assert.equal(state.started.length, 0)
 })
 
@@ -3119,7 +3119,7 @@ await checkAsync('crew_spawn reports the empty mix or unknown model like crew_as
     const text = section.text({ agent: mixedCurrent, scope: 'root' })
     assert.match(text, /Model Crew — 这是一场多模型协作/)
     assert.match(text, /用户在模型下拉的「混合模型」分组里勾选了下面这些模型/)
-    assert.match(text, /主回答模型（orchestrator）是 deepseek-v4-pro，也就是你自己/)
+    assert.match(text, /总理（orchestrator）是 deepseek-v4-pro，也就是你自己/)
     assert.match(text, /本次请求由你执行，其他模型由你分派/)
     assert.match(text, /能力路由/)
     assert.match(text, /拆解/)
@@ -3135,7 +3135,7 @@ await checkAsync('crew_spawn reports the empty mix or unknown model like crew_as
     const text = section.text({ agent: realCurrent, scope: 'root' })
     assert.match(text, /当前会话主模型是 deepseek-account\/deepseek-flash/)
     assert.match(text, /（不是混合模型路由）/)
-    assert.match(text, /名单里的主回答模型是 deepseek-v4-pro/)
+    assert.match(text, /名单里的总理是 deepseek-v4-pro/)
     assert.match(text, /本次主回复由当前主模型完成/)
     assert.match(text, /能力路由/)
     assert.equal(text.includes('也就是你自己'), false)
@@ -3155,7 +3155,7 @@ await checkAsync('crew_spawn reports the empty mix or unknown model like crew_as
   check('prompt section uses neutral wording when the current model is unknown', () => {
     const agent = { session: { id: 's1', header: { origin: 'user' } } }
     const text = section.text({ agent, scope: 'root' })
-    assert.match(text, /主回答模型（orchestrator）是 deepseek-v4-pro/)
+    assert.match(text, /总理（orchestrator）是 deepseek-v4-pro/)
     assert.match(text, /当会话走「混合模型」路由时由它执行主请求并统筹分派/)
     assert.match(text, /否则由当前主模型统筹/)
     assert.equal(text.includes('也就是你自己'), false)
@@ -3169,7 +3169,7 @@ await checkAsync('crew_spawn reports the empty mix or unknown model like crew_as
       model: { current() { throw new Error('probe failed') } },
     }
     const throwingText = section.text({ agent: throwing, scope: 'root' })
-    assert.match(throwingText, /主回答模型（orchestrator）是 deepseek-v4-pro/)
+    assert.match(throwingText, /总理（orchestrator）是 deepseek-v4-pro/)
     assert.equal(throwingText.includes('也就是你自己'), false)
     assert.equal(throwingText.includes('当前会话主模型是'), false)
     const malformed = {
@@ -3215,12 +3215,12 @@ await checkAsync('crew_spawn reports the empty mix or unknown model like crew_as
     const throwing = setup({ toolsGet: () => { throw new Error('lookup failed') } })
     const text = throwing.sections[0].text({ agent: mixedCurrent, scope: 'root' })
     assert.match(text, /Model Crew/)
-    assert.match(text, /主回答模型（orchestrator）是 deepseek-v4-pro/)
+    assert.match(text, /总理（orchestrator）是 deepseek-v4-pro/)
   })
 
   check('prompt section carries roster, strengths, routing and working method', () => {
     const text = section.text({ agent: mixedCurrent, scope: 'root' })
-    assert.ok(text.includes('- deepseek-v4-pro → deepseek-account/deepseek-v4-pro @ max | 主回答模型（orchestrator） | 强项：语言理解、数学推理 | 弱项：多模态'))
+    assert.ok(text.includes('- deepseek-v4-pro → deepseek-account/deepseek-v4-pro @ max | 总理（orchestrator） | 强项：语言理解、数学推理 | 弱项：多模态'))
     assert.ok(text.includes('- deepseek-flash → deepseek-account/deepseek-flash | 成员 | 强项：语言理解、代码生成、工具调用'))
     assert.ok(text.includes('能力路由（按维度选当前名单里最强的一个）：'))
     for (const dimension of CAPABILITY_DIMENSIONS) {
@@ -3242,7 +3242,7 @@ await checkAsync('crew_spawn reports the empty mix or unknown model like crew_as
     const agent = { session: { id: 's1' } }
     const text = section.text({ agent, scope: 'root' })
     assert.match(text, /Model Crew/)
-    assert.match(text, /主回答模型（orchestrator）是 deepseek-v4-pro/)
+    assert.match(text, /总理（orchestrator）是 deepseek-v4-pro/)
   })
 }
 
@@ -3250,8 +3250,8 @@ await checkAsync('crew_list lists the mix, its chief and the current mixed route
   const state = setup()
   const agent = agentWithCurrent('s1', { provider: PSEUDO_PROVIDER, model: PSEUDO_MODEL, reasoningEffort: 'max' })
   const text = await state.list.execute({}, execWith(agent))
-  assert.ok(text.startsWith('本会话混合名单（2 个模型；主回答模型：deepseek-v4-pro；当前主模型：混合模型）：\n'))
-  assert.ok(text.includes('- deepseek-v4-pro → deepseek-account/deepseek-v4-pro @ max | 主回答模型（orchestrator）'))
+  assert.ok(text.startsWith('本会话混合名单（2 个模型；总理：deepseek-v4-pro；当前主模型：混合模型）：\n'))
+  assert.ok(text.includes('- deepseek-v4-pro → deepseek-account/deepseek-v4-pro @ max | 总理（orchestrator）'))
   assert.ok(text.includes('- deepseek-flash → deepseek-account/deepseek-flash | 成员'))
   assert.ok(text.includes('能力路由'))
   assert.equal(text.includes('自定义'), false)
@@ -3262,19 +3262,19 @@ await checkAsync('crew_list shows the current real model when the conversation i
   const state = setup()
   const agent = agentWithCurrent('s1', { provider: 'deepseek-account', model: 'deepseek-flash' })
   const text = await state.list.execute({}, execWith(agent))
-  assert.ok(text.startsWith('本会话混合名单（2 个模型；主回答模型：deepseek-v4-pro；当前主模型：deepseek-account/deepseek-flash）：\n'))
+  assert.ok(text.startsWith('本会话混合名单（2 个模型；总理：deepseek-v4-pro；当前主模型：deepseek-account/deepseek-flash）：\n'))
 })
 
 await checkAsync('crew_list omits the current model note when the route cannot be probed', async () => {
   const state = setup()
   const plain = await state.list.execute({}, execWith(sessionAgent('s1')))
-  assert.ok(plain.startsWith('本会话混合名单（2 个模型；主回答模型：deepseek-v4-pro）：\n'))
+  assert.ok(plain.startsWith('本会话混合名单（2 个模型；总理：deepseek-v4-pro）：\n'))
   const throwing = {
     session: { id: 's1', header: { origin: 'user' } },
     model: { current() { throw new Error('probe failed') } },
   }
   const probed = await state.list.execute({}, execWith(throwing))
-  assert.ok(probed.startsWith('本会话混合名单（2 个模型；主回答模型：deepseek-v4-pro）：\n'))
+  assert.ok(probed.startsWith('本会话混合名单（2 个模型；总理：deepseek-v4-pro）：\n'))
   assert.equal(probed.includes('当前主模型'), false)
 })
 
@@ -3296,7 +3296,7 @@ await checkAsync('crew_list reads the session id from session.header when sessio
   const state = setup()
   const agent = { session: { header: { id: 's1', origin: 'user' } } }
   const text = await state.list.execute({}, execWith(agent))
-  assert.ok(text.startsWith('本会话混合名单（2 个模型；主回答模型：deepseek-v4-pro）：\n'))
+  assert.ok(text.startsWith('本会话混合名单（2 个模型；总理：deepseek-v4-pro）：\n'))
   assert.ok(text.includes('deepseek-v4-pro'))
 })
 
@@ -3618,9 +3618,9 @@ await checkAsync('apply can be called independently for different contexts and c
   const second = setup({ models: [picked('deepseek-account', 'deepseek-flash', 'high')] })
   const firstText = await first.list.execute({}, execAt('s1'))
   const secondText = await second.list.execute({}, execAt('s1'))
-  assert.ok(firstText.startsWith('本会话混合名单（1 个模型；主回答模型：deepseek-v4-pro）：\n'))
+  assert.ok(firstText.startsWith('本会话混合名单（1 个模型；总理：deepseek-v4-pro）：\n'))
   assert.equal(firstText.includes('deepseek-flash'), false)
-  assert.ok(secondText.startsWith('本会话混合名单（1 个模型；主回答模型：deepseek-flash）：\n'))
+  assert.ok(secondText.startsWith('本会话混合名单（1 个模型；总理：deepseek-flash）：\n'))
   assert.equal(secondText.includes('deepseek-v4-pro'), false)
   assert.equal(first.adapters.length, 1)
   assert.equal(second.adapters.length, 1)
@@ -3736,8 +3736,8 @@ await checkAsync('a legacy config entry without effort works end to end', async 
   }
   const state = setup({ config: legacy })
   const list = await state.list.execute({}, execAt('s1'))
-  assert.ok(list.startsWith('本会话混合名单（1 个模型；主回答模型：deepseek-flash）：\n'))
-  assert.ok(list.includes('- deepseek-flash → deepseek-account/deepseek-flash | 主回答模型（orchestrator） | 强项：语言理解、代码生成、工具调用'))
+  assert.ok(list.startsWith('本会话混合名单（1 个模型；总理：deepseek-flash）：\n'))
+  assert.ok(list.includes('- deepseek-flash → deepseek-account/deepseek-flash | 总理（orchestrator） | 强项：语言理解、代码生成、工具调用'))
   assert.equal(list.includes('@ undefined'), false)
   const answer = await state.ask.execute({ model: 'deepseek-flash', prompt: 'hi' }, execAt('s1'))
   assert.match(answer, /^\[deepseek-flash · deepseek-account\/deepseek-flash\]\n/)
@@ -3755,7 +3755,7 @@ await checkAsync('apply accepts a Config-parsed volatile config object', async (
   })
   const state = setup({ config: parsed })
   const list = await state.list.execute({}, execAt('s1'))
-  assert.ok(list.startsWith('本会话混合名单（1 个模型；主回答模型：deepseek-v4-pro）：\n'))
+  assert.ok(list.startsWith('本会话混合名单（1 个模型；总理：deepseek-v4-pro）：\n'))
   assert.ok(list.includes('deepseek-account/deepseek-v4-pro @ max'))
   const answer = await state.ask.execute({ model: 'deepseek-v4-pro', prompt: 'hi' }, execAt('s1'))
   assert.match(answer, /^\[deepseek-v4-pro · deepseek-account\/deepseek-v4-pro @ max\]\n/)
