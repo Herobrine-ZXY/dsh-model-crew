@@ -355,7 +355,35 @@ checkAsync('router: routes DeepSeek-V4.1-Flash through the arranged provider ord
   assert.equal(calls.stream[0].provider, 'workbuddy')
   assert.equal(calls.stream[0].model, 'deepseek-v4.1-flash')
   assert.equal(calls.stream[0][ROUTED_MARK], true)
+  assert.equal(Object.getOwnPropertyDescriptor(calls.stream[0], ROUTED_MARK).enumerable, true)
+  assert.equal({ ...calls.stream[0] }[ROUTED_MARK], true, 'the marker must survive an adapter options spread')
   assert.equal(chunks.some(chunk => chunk.type === 'finish' && chunk.reason.kind === 'stop'), true)
+})
+
+checkAsync('router: a provider that delegates with fresh options does not re-enter routing', async () => {
+  // Regression: the vision twin provider calls llm.stream again while serving
+  // a request. Without the routed scope, the routing waterfall would route
+  // that nested call again, recursing until the Host ran out of memory.
+  const { router, calls, attempts } = makeRouterContext()
+  let nestedNextCalls = 0
+  attempts.push((forwarded) => (async function* () {
+    // A fresh object deliberately drops the symbol marker, the way an adapter
+    // may rebuild options before delegating to its native provider.
+    const inner = { provider: 'deepseek-account', model: forwarded.model, messages: forwarded.messages }
+    for await (const chunk of router.intercept(inner, () => {
+      nestedNextCalls += 1
+      return (async function* () {
+        yield { type: 'text-delta', index: 0, text: 'delegated' }
+        yield { type: 'finish', reason: { kind: 'stop' } }
+      })()
+    })) yield chunk
+  })())
+  const chunks = await collect(router.intercept({ provider: 'deepseek-account', model: 'deepseek-flash', messages: [] }, () => {
+    throw new Error('the outer request must use the routed workbuddy candidate')
+  }))
+  assert.equal(nestedNextCalls, 1)
+  assert.equal(calls.stream.length, 1, 'only the outer request is routed; the delegated call goes straight through')
+  assert.equal(chunks.some(chunk => chunk.type === 'text-delta' && chunk.text === 'delegated'), true)
 })
 
 checkAsync('router: quota failure on workbuddy falls back to deepseek-account transparently', async () => {

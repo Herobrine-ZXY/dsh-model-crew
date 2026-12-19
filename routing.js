@@ -27,6 +27,8 @@
  *                   it with transparent fallback before the first chunk.
  */
 
+import { AsyncLocalStorage } from 'node:async_hooks'
+
 /** The mixed-model pseudo provider; never part of provider routing. */
 const PSEUDO_PROVIDER_ID = 'model-crew'
 
@@ -42,6 +44,33 @@ const MAX_COOLDOWN_MS = 24 * 60 * 60 * 1000
 
 /** Process-local marker on options that already went through routing. */
 export const ROUTED_MARK = Symbol.for('dsh-model-crew.routed')
+
+/**
+ * Async context for the stream a routed provider is currently serving.
+ * A provider adapter may itself call llm.stream (for example a vision twin
+ * delegating to its native provider). Such nested calls must not enter the
+ * routing waterfall again, even if the adapter reconstructs its options and
+ * drops the marker.
+ */
+const routedScope = new AsyncLocalStorage()
+
+/** Iterate a provider stream inside the routed scope; nested calls inherit it. */
+function scopeRoutedStream(iterable) {
+  if (iterable === null || iterable === undefined || typeof iterable[Symbol.asyncIterator] !== 'function') return iterable
+  const iterator = iterable[Symbol.asyncIterator]()
+  return {
+    [Symbol.asyncIterator]() { return this },
+    next() { return routedScope.run(true, () => iterator.next()) },
+    return(value) {
+      if (typeof iterator.return !== 'function') return Promise.resolve({ done: true, value })
+      return routedScope.run(true, () => iterator.return(value))
+    },
+    throw(error) {
+      if (typeof iterator.throw !== 'function') return Promise.reject(error)
+      return routedScope.run(true, () => iterator.throw(error))
+    },
+  }
+}
 
 const DISPLAY_BRANDS = [
   [/^deepseek(?=[-. ]|$)/i, 'DeepSeek'],
@@ -793,8 +822,10 @@ export class ModelRouter {
   }
 
   async forwardStream(llm, candidate, options) {
-    const forwarded = { ...options, provider: candidate.provider, model: candidate.model }
-    Object.defineProperty(forwarded, ROUTED_MARK, { value: true, enumerable: false })
+    // Enumerable on purpose: adapters such as the vision twin copy options
+    // with object spread before delegating. A non-enumerable symbol would be
+    // lost there, making the nested llm.stream call look like a new request.
+    const forwarded = { ...options, provider: candidate.provider, model: candidate.model, [ROUTED_MARK]: true }
     const effort = await this.resolveEffort(llm, candidate, options.reasoningEffort, options.signal)
     if (effort === undefined) delete forwarded.reasoningEffort
     else forwarded.reasoningEffort = effort
@@ -812,6 +843,12 @@ export class ModelRouter {
    */
   async *intercept(options, next) {
     if (options !== null && options !== undefined && typeof options === 'object' && options[ROUTED_MARK] === true) {
+      yield* next()
+      return
+    }
+    // A provider streaming inside a routed call may delegate to another
+    // provider. Let that inner call through untouched.
+    if (routedScope.getStore() === true) {
       yield* next()
       return
     }
@@ -846,8 +883,8 @@ export class ModelRouter {
       }
       let iterable
       try {
-        if (index === 0 && isOriginal) iterable = next()
-        else iterable = await this.forwardStream(llm, candidate, options)
+        if (index === 0 && isOriginal) iterable = scopeRoutedStream(next())
+        else iterable = scopeRoutedStream(await this.forwardStream(llm, candidate, options))
       } catch (error) {
         const failure = normalizeFailure(error)
         if (index < candidates.length - 1 && this.policy.shouldFailover(failure)) {
