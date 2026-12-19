@@ -1,28 +1,48 @@
 # 混合模型 / Model crew
 
-在**一场对话**里用一组已添加的模型：你勾选参与者和各自的思考档位，**总理**（按优先级胜出的已勾选模型）执行本会话的每次请求，并把适合的子任务交给名单里的其他模型。主会话始终只跑在一个真实模型上——混用靠委派，不是逐请求路由器。
+在**一场对话**里用一组已添加的模型：你勾选参与者和各自的思考档位，**主回答模型**（按优先级胜出的已勾选模型）执行本会话的每次请求，并把适合的子任务交给名单里的其他模型。主会话始终只跑在一个真实模型上——混用靠委派，不是逐请求路由器。
 
 > 运行时验证版本：DSH NEXT 2.0.26-next / DSH 0.2.3-alpha.4。本插件不写 `engines.dsh` 门禁（避免旧 0.2.x 被拒）。
 
+## 最省心的用法
+
+1. 在输入框旁边点大按钮「**让两个模型一起帮忙**」，点一次就好。它会自动选好两个模型，并把这场对话切换成多模型一起回答，不用进模型菜单。开启后按钮会变成「**已开启：两个模型一起帮忙**」。
+2. 如果已经开了但还没选模型，按钮会变成「**一键选好模型**」，再点一下就行。
+3. 直接发消息就行。想换模型，再进模型菜单点一下模型加入或移出；想重新开始，点两次「**全部清空**」。
+
+不用管「想得多仔细」滑条，也不用自己去配「模型路由」。面板里的字和按钮都加大了，现在谁在回答会写在一眼能看到的地方。如果还没选「混合模型」，模型菜单最下面会有一行提示：先点输入框旁边的大按钮；没看到按钮时再点上面的「模型」→「混合模型」。
+
+### 输入框旁边的一键开启
+
+`conversation.input.right` 槽位（`order: 60`，id `model-crew-quick-start`）提供「让两个模型一起帮忙」按钮。点击时：
+
+1. 如果当前名单里**能用**的模型少于 2 个，就把推荐模型补进去，直到有 2 个能用；已有的模型不删（与模型菜单里的「一键帮我选好」同一套推荐逻辑）；
+2. 等名单写完，再通过客户端 `modelDirectories` 服务把当前会话切到 `model-crew/mixed`；
+3. 两个都完成后显示「已开启：两个模型一起帮忙」；失败时显示「没有开启成功，请再试一次」，详细原因放在提示文字里。正在回答时会提示「现在正在回答。等回答完，再点一次」。
+
+这个按钮只在普通会话显示；子代理会话不显示。按钮自己会挂载样式，不需要先打开模型菜单。设置正在加载或只读时按钮会禁用并显示原因，不会误写。`modelDirectories` 通过可选的 `ctx.get` 懒解析，不存在时按钮仍会显示，但点击后会提示「这场对话现在不能换模型」，不会影响插件其它部分。
+
 ## 怎么用
 
-1. 打开输入框的**模型下拉**，在「**混合模型**」分组里选同名的「**混合模型**」这一行（路由 `model-crew/mixed`）——provider 分组与可选行同名，选中后输入框 trigger 也显示「**混合模型**」。当前会话的每次请求由名单里的**总理**执行（名单为空时按下面的回退规则）。
+1. 打开输入框的**模型下拉**，在「**混合模型**」分组里选同名的「**混合模型**」这一行（路由 `model-crew/mixed`）——provider 分组与可选行同名，选中后输入框 trigger 也显示「**混合模型**」。当前会话的每次请求由名单里的**主回答模型**执行（名单为空时按下面的回退规则）。
 2. 选中后，下拉**最下面**（agent-team 之后，slot `conversation.input.model.options`，`order: 100`）出现勾选面板。面板只在本会话处于混合路由时显示，子代理会话不显示。
 3. 在面板里操作：
    - **整行左键点击** = 勾选/取消（整行是一个 `button[role=switch]`，不是只点复选框）。
    - 勾选后，若该型号公布了多个推理档位，行下方出现**它自己的**思考等级滑条；档位与名称完全用该型号公布的（DeepSeek 4 档、端脑云 5 档、GPT 可能 7 档）。没有推理元数据的型号不显示滑条、也不存 effort；没有 4 档兜底。
    - 已勾选且多档的行上 `←`/`→` 可单步调档（端点钳住）；滑条拖拽/点击也可调。滑条在行内**不抢滚轮**（滚轮留给菜单滚动）。
-   - 可选对话模型总数 > 8 时显示「搜索模型…」，按型号 id/名称、提供商 id/名称/展示名（含「端脑云」）大小写不敏感过滤；无匹配有提示；搜索不改变勾选。搜索框带「按 / 聚焦搜索」提示与 `aria-keyshortcuts="/"`：**焦点在面板内**时按 `/`（不含 Ctrl/Meta/Alt、不在输入框/可编辑区、非 IME 组合中）可聚焦搜索框；搜索框内的 `↑`/`↓` 留在搜索框（不再被宿主菜单抢走），`Escape`/`Tab` 仍交给宿主。
+   - 可选对话模型总数 > 8 时显示「找模型…」，按型号 id/名称、提供商 id/名称/展示名（含「端脑云」）大小写不敏感过滤；无匹配有提示；搜索不改变勾选。搜索框带「按 / 开始找」提示与 `aria-keyshortcuts="/"`：**焦点在面板内**时按 `/`（不含 Ctrl/Meta/Alt、不在输入框/可编辑区、非 IME 组合中）可聚焦搜索框；搜索框内的 `↑`/`↓` 留在搜索框（不再被宿主菜单抢走），`Escape`/`Tab` 仍交给宿主。
    - 非对话模型（id 含 `embedding`/`rerank`/`moderation`/`whisper`/`tts`/`transcri`，如端脑云的 `qwen3-embedding:latest`）从可选列表隐藏；不改 Host 配置。
-   - 已勾选但**不在当前目录**（被移除，或因非对话模型被隐藏）的模型会集中显示在「**已不在当前目录**」组，并附提示「这些已勾选模型不在当前目录或已被隐藏，点击可移出名单。」；每行仍是 `role="switch"` 的整行按钮，**点击即移出名单**（不显示滑条）；该组在搜索时也始终显示，便于清理。孤儿仍计入名单数与总理判定（孤儿为总理时行上同样带「总理」徽标，标题行回退显示 model id）。只有目录 ready 后才判定孤儿：首次加载或目录读取失败时不显示该组。
+   - 已勾选但**不在当前目录**（被移除，或因非对话模型被隐藏）的模型会集中显示在「**找不到的模型**」组，并附提示「这些模型不在列表里了。点一下就能移出。」；每行仍是 `role="switch"` 的整行按钮，**点击即移出名单**（不显示滑条）；该组在搜索时也始终显示，便于清理。孤儿仍计入名单数与主回答模型判定（孤儿为主回答模型时行上同样带「主回答」徽标，标题行回退显示 model id）。只有目录 ready 后才判定孤儿：首次加载或目录读取失败时不显示该组。
 4. 名单**只对当前这场对话生效**，换一场互不影响；改动即时保存，没有保存键。
-5. **点击不会误关菜单**：点面板里的标题、分组名、空白、说明、搜索框、滑条或重试按钮都不会关闭菜单；只有菜单外点击或 `Escape` 关闭（宿主行为）。目录读取失败、刷新失败、部分提供商失败三种提示都带「重新读取」重试按钮（`role="menuitem"`，可被 Tab/方向键到达）。
+5. **点击不会误关菜单**：点面板里的标题、分组名、空白、说明、搜索框、滑条或重试按钮都不会关闭菜单；只有菜单外点击或 `Escape` 关闭（宿主行为）。目录读取失败、刷新失败、部分提供商失败三种提示都带「再试一次」重试按钮（`role="menuitem"`，可被 Tab/方向键到达）。
+
+面板顶部现在有一块「省心区」：一眼看出「现在由 X 主回答 / 还有 N 个模型帮忙」，并写着「你只要提问，它们会自己分工：想办法、写代码、检查」，下面是「一键帮我选好」和「全部清空」两个大按钮。每行右侧有「加入 / 已加入」文字，不靠只认勾选符号。「全部清空」需要连点两次，第一次只变成「再点一次，全部清空」；清空后发送消息会先用默认模型回答，状态行会说明这一点。设置 → 模型路由里的排序列表默认折叠在「高级：改先用哪个账号」下面。
 
 ### 自适应模型路由与「模型路由」设置页
 
 选择模型时只需要选**模型型号**，不再选提供商：同一型号在多个提供商下的行会合并为一行（`DeepSeek-V4.1-Flash` 与 `DeepSeek-V4-Pro` 分开，不会因为同属 DeepSeek 家族而混在一起），行上选的是当前排序里的第一个提供商，实际请求由 Host 端的 `llm/stream` 路由器按顺序尝试提供商。
 
-- **设置页**：设置 → **模型路由**（`settings.section`，id `model-crew-routing`，`order: 36`）。列表与模型选择列表同步：只显示模型选择列表中可见的型号（遵循隐藏/可见模型设置，以及各提供商自己的目录过滤），名称使用统一的官方型号名；每个型号列出提供它的各提供商，可拖动行或用 ↑/↓ 调整尝试顺序，也可关闭「启用自适应提供商回退」。
+- **设置页**：设置 → **模型路由**（`settings.section`，id `model-crew-routing`，`order: 36`）。列表与模型选择列表同步：只显示模型选择列表中可见的型号（遵循隐藏/可见模型设置，以及各提供商自己的目录过滤），名称使用统一的官方型号名；每个型号列出提供它的各提供商，可拖动行或用 ↑/↓ 调整尝试顺序，也可关闭「自动换用其他账号（建议打开）」。排序列表默认折叠在「高级：改先用哪个账号」下面，一般不用打开。
 - **路由规则**：路由器读取实时的 LLM 目录，把不同提供商的模型 id 归一为同一型号（如 DeepSeek 账号的 `deepseek-flash` 与 WorkBuddy 的 `deepseek-v4.1-flash` → `DeepSeek-V4.1-Flash`），按设置里的 `routes` 顺序尝试；没有为某型号配置顺序时，先尝试这次请求原本选中的提供商（不悄悄换掉你选的那个），再按默认顺序回退到其它提供商（DeepSeek 账号 → DeepSeek 官方 → 目录中的其它提供商）；配置里缺失的提供商会排在后面作为回退。设置页仍会把默认顺序显示为可调整的起始顺序。
 - **何时切换**：提供商在内容真正展示给用户前返回额度/余额不足（`QUOTA`、`ACCOUNT_QUOTA`、`QUOTA_EXCEEDED`、`MODEL_QUOTA_EXCEEDED`等）、鉴权/凭据（`AUTH`、`MISSING_CREDENTIAL`、`ACCOUNT_SIGN_IN_REQUIRED` 等）、限流、服务不可用、超时/传输、模型缺失、空响应/畸形响应（`EMPTY_RESPONSE`、`MALFORMED_RESPONSE`、`INVALID_RESPONSE`）等失败时，自动切换到该型号的下一个提供商；内容拒绝、请求非法、上下文超限、取消等不切换；已经展示过内容后的失败也不会重试到另一个提供商。
 - **没额度却正常“回复”错误文本**：有些提供商（尤其是 WorkBuddy）在额度用尽/限流时会把配额信息当作普通回复文本发回来，而不是返回失败结束块。路由器会先缓冲回复开头：如果回复以错误样式开始（JSON `error`/`code` 信封、`workbuddy-bridge: upstream 429`/`上游 429`、`usage exceeds frequency limit`/`使用量已超出频率限制`、`该账号在此模型上已确认不可用`、积分/余额/额度不足/欠费、`系统繁忙`/`请求过于频繁` 等短错误），就不会把这段文本展示给用户，而是按一次失败继续尝试下一个提供商；若错误文本里带有 `恢复时间 2026-…Z` 或 `reset at …`，冷却时间会按该时刻计算。普通回答在约 96 个字符的正常开头后照常流式输出；以 JSON 或错误样式开头的回答会等到结束再判定，避免把正文里引用配额/429 的正常回答误判为错误。若所有提供商都只返回这种错误文本，最终会得到一条明确的失败结束块而不是把垃圾文本当成回答。只有回复开头像错误报告时才会检查内容；模型自由生成的普通（低质量）文本无法与正常回答区分，不做切换。
@@ -32,9 +52,9 @@
 - **嵌套调用保护**：有些 provider 适配器在流内部还会再次调用 `llm.stream`（例如 `dsh-vision-router` 的 vision twin 把请求转交给原生 provider）。路由标记保持为可枚举 Symbol，并且已路由的流在 `AsyncLocalStorage` 作用域里迭代，所以这种内层转发不会再次进入路由瀑布；否则当 vision 提供商排在顺序前面时，请求会被反复送回自身，递归直到 Host 堆耗尽。
 - **命名一致性**：`routing.js` 的 `officialModelName` / `variantKeyOfName`、本插件 `client.js` 的镜像以及 `dsh-model-family-picker` 的命名实现逐字一致，routing / family-picker-runtime 测试会校验这一点。
 
-### 总理与优先级
+### 主回答模型与优先级
 
-总理 = 已勾选模型里在优先级表中胜出的那个：表内越靠前越优先；表外型号排最后，同优先级按**勾选先后**。UI 上：总理所在行有「**总理**」徽标，面板标题下写着「**总理：<名称>**」；提示词段与 `crew_list` 也标总理，`crew_list` 还显示当前主模型（混合路由时即「混合模型」）。
+主回答模型 = 已勾选模型里在优先级表中胜出的那个：表内越靠前越优先；表外型号排最后，同优先级按**勾选先后**。UI 上：主回答模型所在行有「**主回答**」徽标，面板顶部写着「**现在由 <名称> 主回答**」；提示词段与 `crew_list` 也标主回答模型，`crew_list` 还显示当前主模型（混合路由时即「混合模型」）。
 
 顺序（`index.js` 的 `PRIORITY_ORDER`；`client.js` 逐字镜像，integration 测试校验两份一致）：
 
@@ -86,7 +106,7 @@
 
 | 工具 | 行为 |
 |---|---|
-| `crew_list` | 列出本会话名单、总理、当前主模型，以及 12 维能力路由表（语言理解、数学推理、代码生成、科学知识、常识推理、长上下文、多模态、指令遵循、工具调用、创意写作、事实准确性、安全对齐）和每个成员的强/弱项；子代理调用返回不参与提示。 |
+| `crew_list` | 列出本会话名单、主回答模型、当前主模型，以及 12 维能力路由表（语言理解、数学推理、代码生成、科学知识、常识推理、长上下文、多模态、指令遵循、工具调用、创意写作、事实准确性、安全对齐）和每个成员的强/弱项；子代理调用返回不参与提示。 |
 | `crew_ask` | 向名单里某模型提问并等待回答，把答案放进工具结果；取消会停止并释放子代理；结果超过 24000 字符截断并注明剩余字符数；没有最终文本或非正常停止会给出停止原因/诊断；`model` 支持型号 id、`provider/model` 或唯一片段（大小写不敏感），歧义会列出多个匹配。适合总结、翻译、审查、第二意见。 |
 | `crew_spawn` | 在后台起子代理（`delivery: parent`），立即返回子代理名与子代理会话 id；`name` 可选，1–32 个小写字母/数字/连字符、字母开头、不能是 `lead`；`cwd` 可选；`description` 作短标签（空则回退 `crew <model>`）；子代理不参与混合；递归上限 `maxDepth` 取自 Host subagent 策略。适合写实现、重构、调研等多步工作。 |
 
@@ -109,11 +129,11 @@
 
 ## 实现与数据
 
-- **路由**：`createCrewAdapter` 注册 `model-crew/mixed`；provider 组名与可选行名都是「混合模型」（选中后 trigger 显示「混合模型」）；`stream` 只把请求转给总理（或空名单回退目标），名单 seat 的 effort 优先、请求级 effort 兜底；转发时目标不支持的档位降级为型号默认或丢弃，不泄漏给目标模型；`prepareCall` 按运行时要求绑定元数据与分发。
+- **路由**：`createCrewAdapter` 注册 `model-crew/mixed`；provider 组名与可选行名都是「混合模型」（选中后 trigger 显示「混合模型」）；`stream` 只把请求转给主回答模型（或空名单回退目标），名单 seat 的 effort 优先、请求级 effort 兜底；转发时目标不支持的档位降级为型号默认或丢弃，不泄漏给目标模型；`prepareCall` 按运行时要求绑定元数据与分发。
 - **元数据**：`resolveModel` 公布 identity + `context`（取自部署默认/记住的真实默认/回退真实模型；都取不到用 262144）+ `inputModalities: ['text', 'image']`（固定公布，**不**从部署默认复制）；**不**公布 `reasoning`（因此隐藏 composer 整体思考等级控件，由每模型滑条负责），也不从默认复制 `defaultMaxTokens`/`systemPromptUpdate`/`toolUpdate`。`imageRequestTarget` 委托部署默认/记住的真实默认并返回 `{ width, height, maxImageBytes, imageTargetBytes }`（取不到时用 identity 投影且字段齐全）；`imageRequestPricing` 同样委托；`providerRetryPolicy` 返回 `undefined`（走正常默认重试）。
-- **图像**：因为路由公布 `inputModalities: ['text', 'image']`，`read_image`、office 渲染、CUA 的硬门禁在混合路由下通过（**图像准入不按总理限制**）；图像会进入混合路由——支持图像的总理收到图，纯文本总理由内层目标按自身模型事实投影为占位；`imageRequestTarget`/`imageRequestPricing` 仍取部署默认/记住的真实默认，只影响图像尺寸/CUA 与 token 计量。
+- **图像**：因为路由公布 `inputModalities: ['text', 'image']`，`read_image`、office 渲染、CUA 的硬门禁在混合路由下通过（**图像准入不按主回答模型限制**）；图像会进入混合路由——支持图像的主回答模型收到图，纯文本主回答模型由内层目标按自身模型事实投影为占位；`imageRequestTarget`/`imageRequestPricing` 仍取部署默认/记住的真实默认，只影响图像尺寸/CUA 与 token 计量。
 - **启动**：`apply` 先读 `agentDefaultModel.currentSelection()`，是真实模型就记住（seed，进程内 `WeakMap`）。若默认是 `model-crew/mixed` 且本进程还没记住真实默认，`whenLlm` 回调会 `void fallbackRealTarget(ctx)` 预热一次（`fallbackFlights` 单飞，与首个请求共享；失败静默，随后请求再试/报错）。路由自检只对 `model-crew/mixed` 调 `listModels` + `resolveModelInfo`，**不遍历其它 provider**；`llm` 通过 `ctx.inject(['llm'])` 接入，晚到也能注册；启动失败只 `warn`，就绪 `info`。
-- **提示词段**：`tool:crew`，order 取 `TOOL_SUBAGENT + 10`（取不到用 2810），`interpolate: false`；按调用者 Session 计算名单；子代理、受限工具、空名单时返回空；内容含总理、名单强弱项、12 维路由表与工作方式。
+- **提示词段**：`tool:crew`，order 取 `TOOL_SUBAGENT + 10`（取不到用 2810），`interpolate: false`；按调用者 Session 计算名单；子代理、受限工具、空名单时返回空；内容含主回答模型、名单强弱项、12 维路由表与工作方式，并提醒按每个模型的思考档位分配任务。
 - **数据**：名单只存在本 profile 的设置文档（本插件条目的 `sessions`）。勾选模型发出的请求带该模型的提供商、型号和思考等级，费用与数据去向取决于对应提供商；余额读取走账号服务或中继；除此之外插件不向别处发送数据，没有额外遥测。
 
 ## 性能
@@ -150,30 +170,32 @@
 
 ## 限制
 
-- **主会话仍只跑在一个真实模型（总理）上**；混用是把子任务委派给其它勾选模型，不是把会话本身变成逐请求路由器；子代理会话不参与混合，`crew_*` 会被拒绝。
+- **主会话仍只跑在一个真实模型（主回答模型）上**；混用是把子任务委派给其它勾选模型，不是把会话本身变成逐请求路由器；子代理会话不参与混合，`crew_*` 会被拒绝。
 - **部署默认会被改写**：选「混合模型」与选其它任何模型一样，会把部署默认保存成混合路由；插件只在**进程内**记住上一个真实默认（`WeakMap`），重启即清空、原真实默认名不再保留，空名单回退到目录（`deepseek-account`/`deepseek-flash` 优先）。想保留原来的默认，请把部署默认设回那个真实模型。
-- **上下文元数据借用默认**：混合路由的 context 窗口取自部署默认/记住的真实默认/回退真实模型，无法逐会话知道总理；混用模型的上下文窗口差异大时，压缩阈值可能与实际总理不一致。建议把部署默认设成与总理接近的型号。
-- **图像尺寸/计量取自默认**：`read_image`、office 渲染、CUA 在混合路由下可用、图像准入不按总理限制（见「实现与数据」）；但 `imageRequestTarget`/`imageRequestPricing` 仍取自部署默认/记住的真实默认，只影响图像尺寸/CUA 与 token 计量，可能与实际总理不一致。
+- **上下文元数据借用默认**：混合路由的 context 窗口取自部署默认/记住的真实默认/回退真实模型，无法逐会话知道主回答模型；混用模型的上下文窗口差异大时，压缩阈值可能与实际主回答模型不一致。建议把部署默认设成与主回答模型接近的型号。
+- **图像尺寸/计量取自默认**：`read_image`、office 渲染、CUA 在混合路由下可用、图像准入不按主回答模型限制（见「实现与数据」）；但 `imageRequestTarget`/`imageRequestPricing` 仍取自部署默认/记住的真实默认，只影响图像尺寸/CUA 与 token 计量，可能与实际主回答模型不一致。
 - **历史与事件**：历史 source 记为 `model-crew/mixed`；跨提供方 reasoning replay 会被 DSH 剥离/降级；压缩/用量按混合路由归集；一次混合请求会在内部再经过一层 `llm/stream`（监听者可能看到内外两次事件）。
 - **分组顺序**：模型列表里「混合模型」provider 分组排在最后目前是适配器注册顺序的结果（DSH 核心只固定 DeepSeek 账号/官方在前）；保存其它提供商设置触发路由重建可能改变该分组顺序；菜单内的混合模型选择区始终在最后（order 100）。
 - **非对话模型隐藏是启发式**：按 id 正则 `embedding|rerank|moderation|whisper|tts|transcri` 判断；名字命中这些词的对话模型也会从可选列表隐藏，未命中的非对话模型仍可能显示；不改 Host 配置。已勾选但被隐藏或不在当前目录的模型会进入「已不在当前目录」组，可整行取消（不会「无法取消」）；孤儿行没有滑条、不能调档，只能移出名单（若模型回到目录，会按普通行重新出现）。
-- **能力表是启发式**：12 维评分/强项来自公开评测整理（2026-11/12），表外型号按中性 3 分；只用于 `crew_list`/提示词的分派参考，**不参与总理选择**（总理只看优先级表）。
+- **能力表是启发式**：12 维评分/强项来自公开评测整理（2026-11/12），表外型号按中性 3 分；只用于 `crew_list`/提示词的分派参考，**不参与主回答模型选择**（主回答模型只看优先级表）。
 - **子代理依赖**：需要 profile 能起进程内 `spawn` 子代理（`crew_ask`/`crew_spawn` 走 `ctx.subagents.startActivation` 的 `spawn` 后端）；该后端不可用时这两个工具报错，勾选/滑条/保存仍可用。余额依赖账号服务或 `dsh-account-balance-rows` 中继。
-- **界面语言与命名**：只提供 zh/en，中英字典 32 个 key 对齐；Host 显示名 provider 分组与可选行都是「混合模型」，在所有界面语言下都是中文（无本地化钩子），选中后 trigger 也显示「混合模型」；面板标题跟随界面语言（zh「混合模型」/ en「Model crew」）；客户端字典里 `mixLabel`/`mixRouteName` 的英文名都是 `Model crew`（用于行内滑条的合成目录状态）；工具结果/错误/提示词段为中文，工具 description 为英文。
+- **界面语言与命名**：只提供 zh/en，中英字典 key 对齐；Host 显示名 provider 分组与可选行都是「混合模型」，在所有界面语言下都是中文（无本地化钩子），选中后 trigger 也显示「混合模型」；面板标题跟随界面语言（zh「混合模型」/ en「Model crew」）；客户端字典里 `mixLabel`/`mixRouteName` 的英文名都是 `Model crew`（用于行内滑条的合成目录状态）；工具结果/错误/提示词段为中文，工具 description 为英文。
 - **字段规范化**：未知/多余字段会被规范化掉；清空会话最后一个模型会移除该会话条目；没有 sessionId 不写。
 - `index.js.broken` / `index.js.mojibake` 只是旧版本存档，位于 `backup/`，不打包、不参与运行。
 
 ## 测试与备份
 
-离线套件不依赖运行中的 Host，共五个文件：四个必需套件（`host` 259 项 + `client` 90 项 + `integration` 12 项 + `codex-api` 16 项）加一个可选的 `family-picker` 兼容套件（7 项），合计 **384** 项。`codex-api` 在本机未安装 codex 滑条时 skip（两副本都缺→PASS、计 0 checks；只缺一份→codex-api 自身失败）；`family-picker` 在本机未安装 `dsh-model-family-picker` 时 skip。`node test/run-all.mjs` 实测：5 files / 5 passed / 0 failed，384 checks / 0 failures，`RESULT: PASS`：
+离线套件不依赖运行中的 Host，共七个文件：四个必需套件（`host` 259 项 + `client` 103 项 + `integration` 12 项 + `codex-api` 16 项）加可选的 `family-picker` 8 项、`family-picker-runtime` 10 项、`routing` 36 项，合计 **444** 项。`codex-api` 在本机未安装 codex 滑条时 skip（两副本都缺→PASS、计 0 checks；只缺一份→codex-api 自身失败）；`family-picker` 在本机未安装 `dsh-model-family-picker` 时 skip。`node test/run-all.mjs` 实测：7 files / 7 passed / 0 failed，444 checks / 0 failures，`RESULT: PASS`：
 
 | 文件 | 覆盖 | checks |
 |---|---|---|
-| `test/host.test.mjs` | 工具注册/参数/中文消息、命名回退（混合模型）、总理与优先级、空名单与默认回退、adapter 元数据（`context`/`inputModalities`）与图片/重试委托、`stream` 路由与 effort 降级、`assertRoute`、取消与释放、`ctx.inject` 晚到、启动自检（含 pseudo 默认预热）、prompt section | 259 |
-| `test/client.test.mjs` | bundle/slot/inject 注册、静态回归（不关菜单、旧代码移除、仅行/孤儿/重试有 onClick）、32 key i18n 对齐、sessions/搜索/优先级/余额/inlineMixState/orphanModels/familyViewOf/filterFamilies 纯函数、写入队列合并/冲突重试/生命周期、目录与余额缓存（TTL/单飞/空结果重试/accountFace）、组件渲染（整行勾选/滑条/总理徽标/`/` 搜索快捷键/孤儿组/三种重试 `menuitem`/回退 select/同步家族视图与逐行余额） | 90 |
-| `test/integration.test.mjs` | priority 表两份同步与总理一致、命名回退（混合模型）与 `inputModalities`、面板写入 → Host 读取/工具路由、取消/清空名单后总理变化、错误提示指向「模型下拉 → 混合模型」、多会话隔离、中文文案 | 12 |
+| `test/host.test.mjs` | 工具注册/参数/中文消息、命名回退（混合模型）、主回答模型与优先级、空名单与默认回退、adapter 元数据（`context`/`inputModalities`）与图片/重试委托、`stream` 路由与 effort 降级、`assertRoute`、取消与释放、`ctx.inject` 晚到、启动自检（含 pseudo 默认预热）、prompt section | 259 |
+| `test/client.test.mjs` | bundle/slot/inject 注册、静态回归（不关菜单、旧代码移除、onClick 仅限预期控件）、i18n 对齐、sessions/搜索/优先级/余额/inlineMixState/orphanModels/familyViewOf/filterFamilies 纯函数、写入队列合并/冲突重试/生命周期、目录与余额缓存（TTL/单飞/空结果重试/accountFace）、组件渲染（整行勾选/滑条/主回答徽标/`/` 搜索快捷键/孤儿组/三种重试 `menuitem`/回退 select/同步家族视图与逐行余额/一键选好与两次清空/输入框旁一键开启与只读保护） | 103 |
+| `test/integration.test.mjs` | priority 表两份同步与主回答模型一致、命名回退（混合模型）与 `inputModalities`、面板写入 → Host 读取/工具路由、取消/清空名单后主回答模型变化、错误提示指向「模型下拉 → 混合模型」、多会话隔离、中文文案 | 12 |
 | `test/codex-api.test.mjs` | codex 滑条补丁静态校验（见上节；未安装时 skip） | 16 |
-| `test/family-picker.test.mjs` | 可选：`dsh-model-family-picker` 兼容契约（子槽位声明/渲染、混合模型家族置底与「混合模型」标签、焦点包含 switch 行、排序 API `orderGroups`、本插件双槽位注册与同步家族视图；未安装时 skip） | 7 |
+| `test/family-picker.test.mjs` | 可选：`dsh-model-family-picker` 兼容契约（子槽位声明/渲染、混合模型家族置底与「混合模型」标签、焦点包含 switch 行、排序 API `orderGroups`、本插件双槽位注册与同步家族视图；未安装时 skip） | 8 |
+| `test/family-picker-runtime.test.mjs` | 可选：家族选择器运行时与路由配置桥接 | 10 |
+| `test/routing.test.mjs` | 自适应提供商路由、型号命名归一、厂商排序与回退判定 | 36 |
 
 `run-all.mjs` 自动发现 `test/*.test.mjs`（要求四个必需套件都在；额外 `*.test.mjs` 也会被跑），锚定自己所在目录（任意 cwd 均可），给子进程注入 `ELECTRON_RUN_AS_NODE=1`；只有 `failed === 0 && problems.length === 0` 才 `RESULT: PASS` 并 exit 0——套件非零退出、退出 0 但 `failures > 0` 或没有 `checks: N failures: N` 汇总、缺必需套件、或任意 problems 都判 FAIL 并 exit 1：
 
@@ -197,6 +219,14 @@ $env:ELECTRON_RUN_AS_NODE = '1'
 Use a set of added models **inside one conversation**: you tick the participants and their reasoning levels, the **chief** (the highest-priority ticked model) runs every request of this conversation, and hands suitable subtasks to the other models in the roster. The main conversation still runs on a single real model — mixing delegates work, it is not a per-request router.
 
 > Verified on DSH NEXT 2.0.26-next / DSH 0.2.3-alpha.4. This plugin declares no `engines.dsh` gate (so older 0.2.x is not rejected).
+
+## Easiest way to use it
+
+1. Tap the big **Let two models help** button next to the message box. One tap picks two models and switches this chat to the mixed route; you do not need to open the model menu. Once on, the button reads **Two models are helping**.
+2. If the mix is already on but has no models, the button reads **Pick the models**; tap it once.
+3. Send your message. To change models, open the model menu and tap a model to add or remove it. Tap **Clear all** twice to start over.
+
+You do not need to change the “How hard to think” sliders or the model routing settings. The panel uses larger text and buttons, and shows who is answering at the top.
 
 ## How to use
 
@@ -345,12 +375,12 @@ Changes: `window.__dshCodexEffortSlider` exposes `version`, `mount` and `CodexEf
 
 ## Tests and backups
 
-The offline suite needs no running Host and has seven files: the four required suites (`host` 259 checks + `client` 100 + `integration` 12 + `codex-api` 16) plus three optional suites (`family-picker` compatibility 8 checks, `family-picker-runtime` 10 checks, `routing` 36 checks), **441** total. `codex-api` skips when the codex slider is not installed (both copies missing → PASS with 0 checks; one copy missing → codex-api itself fails); `family-picker` and `family-picker-runtime` skip when `dsh-model-family-picker` is not installed. `node test/run-all.mjs` reports: 7 files / 7 passed / 0 failed, 441 checks / 0 failures, `RESULT: PASS`:
+The offline suite needs no running Host and has seven files: the four required suites (`host` 259 checks + `client` 103 + `integration` 12 + `codex-api` 16) plus three optional suites (`family-picker` compatibility 8 checks, `family-picker-runtime` 10 checks, `routing` 36 checks), **444** total. `codex-api` skips when the codex slider is not installed (both copies missing → PASS with 0 checks; one copy missing → codex-api itself fails); `family-picker` and `family-picker-runtime` skip when `dsh-model-family-picker` is not installed. `node test/run-all.mjs` reports: 7 files / 7 passed / 0 failed, 444 checks / 0 failures, `RESULT: PASS`:
 
 | File | Coverage | Checks |
 |---|---|---|
 | `test/host.test.mjs` | tool registration/arguments/Chinese messages, naming fallback to 混合模型, chief and priority, empty roster and default fallback, adapter metadata (`context`/`inputModalities`) and image/retry delegation, `stream` routing and effort degradation, `assertRoute`, cancellation and release, late `ctx.inject`, startup self-check (including the pseudo-default warm-up), prompt section | 259 |
-| `test/client.test.mjs` | bundle/slot/inject registration, static regressions (menu stays open, old code gone, only rows/orphans/retry install onClick inside the panel), 42-key i18n alignment, sessions/search/priority/balance/inlineMixState/orphanModels/familyViewOf/filterFamilies pure helpers, write-queue merging/conflict retry/lifecycle, catalog and balance caches (TTL/single-flight/empty retry/accountFace), component rendering (whole-row tick/slider/chief badge/`/` search shortcut/orphan group/three retry `menuitem`s/fallback select/synced family view with per-row balances), routing naming/variantRows/effectiveOrder/reorderRoute/normalizeRoutes/writeRouting/filterHiddenGroups/bridge publication, plus a static check for draggable rows, drag handlers, the grip, the drag hint and the arrow buttons | 100 |
+| `test/client.test.mjs` | bundle/slot/inject registration, static regressions (menu stays open, old code gone, only expected controls install onClick inside the panel), i18n alignment, sessions/search/priority/balance/inlineMixState/orphanModels/familyViewOf/filterFamilies pure helpers, write-queue merging/conflict retry/lifecycle, catalog and balance caches (TTL/single-flight/empty retry/accountFace), component rendering (whole-row tick/slider/chief badge/`/` search shortcut/orphan group/three retry `menuitem`s/fallback select/synced family view with per-row balances/one-tap pick/two-tap clear/composer quick start and read-only guard), routing naming/variantRows/effectiveOrder/reorderRoute/normalizeRoutes/writeRouting/filterHiddenGroups/bridge publication, plus a static check for draggable rows, drag handlers, the grip, the drag hint and the arrow buttons | 103 |
 | `test/integration.test.mjs` | both priority-table copies and chief agreement, naming fallback to 混合模型 and `inputModalities`, panel write → Host read/tool routing, chief change after unticking/clearing, fixable errors point at the 模型下拉 → 混合模型 hint, multi-session isolation, Chinese copy | 12 |
 | `test/codex-api.test.mjs` | static checks for the codex slider patch (see above; skipped when not installed) | 16 |
 | `test/family-picker.test.mjs` | optional: `dsh-model-family-picker` compatibility contract (child-slot declaration/render, 混合模型 family at the bottom and clean label, switch rows in the focus walk, `orderGroups` ordering API + collapse helpers, dual-slot registration and synced family view by this plugin; skipped when not installed) | 8 |

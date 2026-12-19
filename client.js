@@ -108,91 +108,149 @@ window.__ModuleLoader__.load({
     const en = {
       mixLabel: 'Model crew',
       mixRouteName: 'Model crew',
-      mixOn: ' models',
-      mixNone: 'Tick a model to include it in this conversation\u2019s mix.',
-      mixEmpty: 'No models available. Set up a provider under Settings \u2192 Models first.',
+      mixNone: 'Tap a model to add it. Added models work together.',
+      mixEmpty: 'No models yet. Add a provider under Settings → Models first.',
       mixLoading: 'Loading\u2026',
       mixSaving: 'Saving\u2026',
-      mixFailed: 'Save failed: ',
-      mixConflict: 'Settings changed elsewhere; retry.',
-      mixReadOnly: 'Read-only',
-      mixUnavailable: 'Settings are not available right now; the mix cannot be changed.',
-      catalogError: 'Could not read the model catalog.',
-      catalogStale: 'Refresh failed; showing the last loaded catalog.',
-      catalogRetry: 'Reload',
+      mixFailed: 'Could not save: ',
+      mixFailedRetry: 'Could not save. Please try again.',
+      mixConflict: 'Settings changed somewhere else. Please try again.',
+      mixReadOnly: 'Can only view, not change',
+      mixUnavailable: 'You cannot change the models right now.',
+      catalogError: 'Could not load the model list.',
+      catalogStale: 'Could not refresh. Showing the last list.',
+      catalogRetry: 'Try again',
       effortDefault: 'Default',
-      effortLabel: 'Reasoning effort',
-      effortAria: '{model} reasoning effort',
-      chiefBadge: 'Chief',
-      chiefLine: 'Chief: {model}',
-      searchPlaceholder: 'Search models\u2026',
-      searchShortcut: 'Press / to focus search',
-      searchEmpty: 'No matching models.',
-      rowAddAria: 'Include in mix: {model}',
-      rowRemoveAria: 'Remove from mix: {model} (current reasoning effort: {effort})',
-      rowRemoveAriaPlain: 'Remove from mix: {model}',
-      rowTitleAdd: '{id} \u00b7 Click to include in the mix',
-      rowTitleRemove: '{id} \u00b7 Click to remove from the mix',
-      rowTitleRemoveEffort: '{id} \u00b7 Click to remove; \u2190/\u2192 adjusts reasoning effort',
-      catalogPartial: 'Some provider catalogs failed to load: {names}',
-      orphanGroup: 'Not in the current catalog',
-      orphanHint: 'These ticked models are missing from the current catalog or hidden; click a row to remove it from the mix.',
-      unknownError: 'unknown error',
+      effortLabel: 'How hard to think',
+      effortAria: '{model}: how hard to think',
+      chiefBadge: 'Main',
+      chiefLine: 'Now answering: {model}',
+      searchPlaceholder: 'Find a model…',
+      searchShortcut: 'Press / to find',
+      searchEmpty: 'No model found.',
+      rowAddAria: 'Add: {model}',
+      rowRemoveAria: 'Remove: {model} (thinks: {effort})',
+      rowRemoveAriaPlain: 'Remove: {model}',
+      rowTitleAdd: '{id} · Tap to add',
+      rowTitleRemove: '{id} · Tap to remove',
+      rowTitleRemoveEffort: '{id} · Tap to remove; ←/→ changes how hard it thinks',
+      catalogPartial: 'Some models could not be loaded: {names}',
+      orphanGroup: 'Models not found',
+      orphanHint: 'These models are gone or hidden. Tap one to remove it.',
+      unknownError: 'unknown problem',
       routingTitle: 'Model routing',
-      routingIntro: 'Pick a model type once; requests try the providers below in order and automatically fall back to the next provider when one runs out of balance, quota or sign-in. Model types are kept apart (e.g. DeepSeek-V4.1-Flash vs DeepSeek-V4-Pro).',
-      routingEnabled: 'Enable adaptive provider fallback',
-      routingEmpty: 'No models available. Set up a provider under Settings → Models first.',
-      routingProviders: '{count} providers',
-      routingSingleProvider: '1 provider',
+      routingIntro: 'You usually do not need to change this. If one account runs out of balance or cannot sign in, the next account is used automatically.',
+      routingEnabled: 'Use another account automatically (recommended)',
+      routingEmpty: 'No models yet. Add a provider under Settings → Models first.',
+      routingProviders: '{count} accounts',
+      routingSingleProvider: '1 account',
       routingMoveUp: 'Move {provider} up',
       routingMoveDown: 'Move {provider} down',
-      routingDragHint: 'Drag a provider row to reorder it (the ↑/↓ buttons also work).',
-      routingSaveFailed: 'Save failed: ',
+      routingDragHint: 'Advanced: drag a row, or use the ↑/↓ buttons, to change which account is tried first.',
+      routingSaveFailed: 'Could not save: ',
+      crewWhat: 'Just ask. They share the work: plan, code, check.',
+      crewHelp: 'Tap "Pick for me" to choose two models. You can also tap a model below to change them.',
+      pickForMe: 'Pick for me',
+      pickForMeAria: 'Pick two recommended models for me',
+      pickForMeConfirm: 'Tap again to replace your models',
+      pickForMeConfirmAria: 'Tap again to replace the current models with two recommended ones',
+      pickForMeEmpty: 'No models are ready yet.',
+      clearAll: 'Clear all',
+      clearAllConfirm: 'Tap again to clear all',
+      clearAllAria: 'Remove every model from this chat',
+      chiefNone: 'No model selected yet. Messages use the default model. Tap "Pick for me" to choose two models.',
+      helpersLine: 'Also helping: {count}',
+      rowStateAdd: 'Add',
+      rowStateOn: 'Added',
+      routingSimple: 'You usually do not need to change this.',
+      routingAdvanced: 'Advanced: choose which account is used first',
+      entryHint: 'Want several models to help? Tap the big "Let two models help" button next to the message box. If you do not see it, tap "Model" above → "混合模型".',
+      quickStart: 'Let two models help',
+      quickStartAria: 'Turn on two-model help for this chat',
+      quickStartBusy: 'Turning on…',
+      quickStartFill: 'Pick the models',
+      quickStartFilling: 'Picking models…',
+      quickStartDone: 'Two models are helping',
+      quickStartError: 'Could not turn it on. Please try again.',
+      quickStartNoModel: 'No models are ready yet.',
+      quickStartNoSelection: 'This chat cannot change its model right now.',
+      quickStartBusyStream: 'A reply is still running. Wait for it to finish, then tap again.',
+      quickStartNeedTwo: 'At least two models must be available.',
+      quickStartOnHint: 'To change models, open the model menu above.',
     }
 
     const zh = {
       mixLabel: '混合模型',
       mixRouteName: '混合模型',
-      mixOn: ' 个模型',
-      mixNone: '勾选要参与这场对话混用的模型。',
-      mixEmpty: '还没有可用模型，先到「设置 → 模型」把提供商配好。',
+      mixNone: '点一下下面的模型就能加入。已加入的模型会一起帮忙。',
+      mixEmpty: '还没有可用的模型。请先到「设置 → 模型」里添加。',
       mixLoading: '加载中…',
       mixSaving: '保存中…',
-      mixFailed: '保存失败：',
-      mixConflict: '这些设置在其他地方被改过，请重试。',
-      mixReadOnly: '只读',
-      mixUnavailable: '设置暂不可用，暂时不能修改混合模型。',
-      catalogError: '读取模型目录失败。',
-      catalogStale: '刷新失败，正在显示上次读取的模型列表。',
-      catalogRetry: '重新读取',
+      mixFailed: '没有保存成功：',
+      mixFailedRetry: '没有保存成功，请再试一次。',
+      mixConflict: '设置被别的地方改了，请再试一次。',
+      mixReadOnly: '只能看，不能改',
+      mixUnavailable: '现在不能修改模型设置。',
+      catalogError: '模型列表没有读出来。',
+      catalogStale: '刷新失败，先给你看上次的列表。',
+      catalogRetry: '再试一次',
       effortDefault: '默认',
-      effortLabel: '推理等级',
-      effortAria: '{model} 推理等级',
-      chiefBadge: '总理',
-      chiefLine: '总理：{model}',
-      searchPlaceholder: '搜索模型…',
-      searchShortcut: '按 / 聚焦搜索',
-      searchEmpty: '没有匹配的模型。',
-      rowAddAria: '参与混合：{model}',
-      rowRemoveAria: '从混合中移除：{model}（当前推理等级：{effort}）',
-      rowRemoveAriaPlain: '从混合中移除：{model}',
-      rowTitleAdd: '{id} · 点击勾选，加入混合',
-      rowTitleRemove: '{id} · 点击取消勾选，移出混合',
-      rowTitleRemoveEffort: '{id} · 点击取消勾选；←/→ 调推理等级',
-      catalogPartial: '部分提供商目录读取失败：{names}',
-      orphanGroup: '已不在当前目录',
-      orphanHint: '这些已勾选模型不在当前目录或已被隐藏，点击可移出名单。',
-      unknownError: '未知错误',
+      effortLabel: '想得多仔细',
+      effortAria: '{model} 想得多仔细',
+      chiefBadge: '主回答',
+      chiefLine: '现在由 {model} 主回答',
+      searchPlaceholder: '找模型…',
+      searchShortcut: '按 / 开始找',
+      searchEmpty: '没有找到这个模型。',
+      rowAddAria: '加入：{model}',
+      rowRemoveAria: '移出：{model}（现在想得多仔细：{effort}）',
+      rowRemoveAriaPlain: '移出：{model}',
+      rowTitleAdd: '{id} · 点一下加入',
+      rowTitleRemove: '{id} · 点一下移出',
+      rowTitleRemoveEffort: '{id} · 点一下移出；←/→ 调档位',
+      catalogPartial: '有些模型没读出来：{names}',
+      orphanGroup: '找不到的模型',
+      orphanHint: '这些模型不在列表里了。点一下就能移出。',
+      unknownError: '不知道哪里出了问题',
       routingTitle: '模型路由',
-      routingIntro: '只需选一次模型型号；请求会按下面的顺序尝试各个提供商，某个提供商余额不足、额度用尽或未登录时自动回退到下一个。不同型号分开设置（如 DeepSeek-V4.1-Flash 与 DeepSeek-V4-Pro 各自独立）。',
-      routingEnabled: '启用自适应提供商回退',
-      routingEmpty: '还没有可用模型，先到「设置 → 模型」把提供商配好。',
-      routingProviders: '{count} 个提供商',
-      routingSingleProvider: '1 个提供商',
-      routingMoveUp: '上移 {provider}',
-      routingMoveDown: '下移 {provider}',
-      routingDragHint: '拖动提供商行可调整顺序（也可用 ↑/↓ 按钮）。',
-      routingSaveFailed: '保存失败：',
+      routingIntro: '一般不用改。一个账号余额不够或登录失效时，会自动换下一个账号。',
+      routingEnabled: '自动换用其他账号（建议打开）',
+      routingEmpty: '还没有可用模型。请先到「设置 → 模型」里添加。',
+      routingProviders: '{count} 个可用账号',
+      routingSingleProvider: '1 个可用账号',
+      routingMoveUp: '把 {provider} 往前移',
+      routingMoveDown: '把 {provider} 往后移',
+      routingDragHint: '高级：按住拖动，或点 ↑/↓ 按钮，可以改先用哪个账号。',
+      routingSaveFailed: '没有保存成功：',
+      crewWhat: '你只要提问，它们会自己分工：想办法、写代码、检查。',
+      crewHelp: '点「一键帮我选好」会自动选两个模型；也可以点下面的模型自己换。',
+      pickForMe: '一键帮我选好',
+      pickForMeAria: '帮我选两个推荐的模型',
+      pickForMeConfirm: '再点一次，换成推荐的模型',
+      pickForMeConfirmAria: '再点一次，把现在的模型换成两个推荐的模型',
+      pickForMeEmpty: '还没有可以选的模型。',
+      clearAll: '全部清空',
+      clearAllConfirm: '再点一次，全部清空',
+      clearAllAria: '把这场对话里的模型全部移出',
+      chiefNone: '还没有选模型。发送时会先用默认模型回答。点「一键帮我选好」可以选两个一起用。',
+      helpersLine: '还有 {count} 个模型帮忙',
+      rowStateAdd: '加入',
+      rowStateOn: '已加入',
+      routingSimple: '一般不用改。',
+      routingAdvanced: '高级：改先用哪个账号',
+      entryHint: '想让几个模型一起帮忙？点输入框旁边的大按钮「让两个模型一起帮忙」。如果没看到，就点上面的「模型」→「混合模型」。',
+      quickStart: '让两个模型一起帮忙',
+      quickStartAria: '为这场对话开启两个模型一起帮忙',
+      quickStartBusy: '正在开启…',
+      quickStartFill: '一键选好模型',
+      quickStartFilling: '正在选模型…',
+      quickStartDone: '已开启：两个模型一起帮忙',
+      quickStartError: '没有开启成功，请再试一次。',
+      quickStartNoModel: '还没有可以选的模型。',
+      quickStartNoSelection: '这场对话现在不能换模型。',
+      quickStartBusyStream: '现在正在回答。等回答完，再点一次。',
+      quickStartNeedTwo: '至少要两个可用的模型。',
+      quickStartOnHint: '想换模型，请打开上面的「模型」菜单。',
     }
 
     /** Provider id → readable group title; `deepseek-account` reads as "DeepSeek". */
@@ -221,17 +279,41 @@ window.__ModuleLoader__.load({
       '.mcCrew{display:flex;flex-direction:column;gap:4px;min-width:0;min-height:0;max-height:min(420px,60vh);',
       'overflow-y:auto;overscroll-behavior:contain;padding:6px 0 2px;margin-top:4px;',
       'border-top:.5px solid var(--dsw-alias-border-l2)}',
+      '.mcHintOnly{max-height:none;overflow:visible;padding:4px 0 0}',
       '.mcHead{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;padding:2px 8px}',
       '.mcHeadTitle{display:inline-flex;align-items:center;gap:6px;min-width:0;overflow:hidden;',
-      'text-overflow:ellipsis;white-space:nowrap;font-size:11px;line-height:16px;font-weight:500;',
+      'text-overflow:ellipsis;white-space:nowrap;font-size:13px;line-height:18px;font-weight:600;',
       'color:var(--dsw-alias-label-tertiary)}',
       '.mcHeadDot{flex:none;width:6px;height:6px;border-radius:50%;background:var(--dsw-alias-state-business-primary)}',
       '.mcHeadRight{display:inline-flex;align-items:center;gap:6px;flex:none}',
       '.mcHeadCount{flex:none;padding:0 7px;border-radius:999px;background:var(--dsw-alias-bg-layer-1);',
       'font-size:11px;line-height:18px;color:var(--dsw-alias-label-secondary);white-space:nowrap}',
       '.mcSaving{flex:none;font-size:11px;line-height:16px;color:var(--dsw-alias-label-tertiary);white-space:nowrap}',
-      '.mcChiefLine{margin:0;padding:0 8px;font-size:11px;line-height:16px;color:var(--dsw-alias-label-secondary);',
-      'overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+      '.mcEasy{display:flex;flex-direction:column;gap:8px;margin:2px 4px 6px;padding:10px 10px 12px;',
+      'border-radius:var(--dsw-radius-lg,12px);background:var(--dsw-alias-bg-layer-1);',
+      'border:1px solid var(--dsw-alias-border-l2)}',
+      '.mcNow{display:flex;flex-direction:column;gap:2px;min-width:0}',
+      '.mcChiefLine{margin:0;font-size:14px;line-height:20px;font-weight:600;color:var(--dsw-alias-label-primary);',
+      'overflow-wrap:anywhere}',
+      '.mcChiefNone{margin:0;font-size:14px;line-height:20px;font-weight:500;color:var(--dsw-alias-label-secondary)}',
+      '.mcHelpersLine{margin:0;font-size:13px;line-height:18px;color:var(--dsw-alias-label-secondary)}',
+      '.mcEasyHelp{margin:0;font-size:13px;line-height:19px;color:var(--dsw-alias-label-secondary)}',
+      '.mcQuick{display:flex;flex-direction:column;gap:6px}',
+      '.mcQuickPrimary{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;',
+      'width:100%;min-height:44px;margin:0;padding:8px 12px;border:0;border-radius:var(--dsw-radius-md);',
+      'background:var(--dsw-alias-state-business-primary);color:var(--dsw-alias-label-primary-foreground);',
+      'font:inherit;font-size:14px;line-height:20px;font-weight:600;cursor:pointer;text-align:center}',
+      '.mcQuickPrimary:focus-visible,.mcQuickGhost:focus-visible{outline:var(--dsw-focus-ring-width,2px) solid',
+      ' var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:2px}',
+      '.mcQuickPrimary:disabled,.mcQuickGhost:disabled{opacity:.5;cursor:default}',
+      '@media (hover:hover){.mcQuickPrimary:not(:disabled):hover{filter:brightness(1.05)}}',
+      '.mcQuickGhost{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;',
+      'width:100%;min-height:44px;margin:0;padding:6px 12px;border:1px solid var(--dsw-alias-border-l4);',
+      'border-radius:var(--dsw-radius-md);background:transparent;color:var(--dsw-alias-label-secondary);',
+      'font:inherit;font-size:13px;line-height:18px;cursor:pointer}',
+      '.mcQuickDanger{border-color:var(--dsw-alias-state-error-primary);color:var(--dsw-alias-state-error-primary);',
+      'font-weight:600}',
+      '@media (hover:hover){.mcQuickGhost:not(:disabled):hover{background:var(--dsw-alias-interactive-bg-hover)}}',
       '.mcSearchRow{padding:2px 4px 4px}',
       '.mcSearch{box-sizing:border-box;display:block;width:100%;height:28px;padding:0 8px;',
       'border:.5px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md);background:transparent;',
@@ -241,16 +323,16 @@ window.__ModuleLoader__.load({
       'box-shadow:0 0 0 var(--dsw-focus-ring-width,2px) var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary))}',
       '.mcGroupBlock{display:flex;flex-direction:column;min-width:0}',
       '.mcGroup{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;',
-      'padding:4px 8px 2px;font-size:11px;line-height:16px;color:var(--dsw-alias-label-tertiary)}',
+      'padding:8px 10px 2px;font-size:12px;line-height:17px;color:var(--dsw-alias-label-secondary)}',
       '.mcGroupName{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}',
       '.mcBalance{flex:none;font-size:11px;line-height:16px;font-variant-numeric:tabular-nums;',
       'color:var(--dsw-alias-label-secondary);white-space:nowrap}',
       '.mcRowBalance{flex:none;font-size:11px;line-height:16px;font-variant-numeric:tabular-nums;',
       'color:var(--dsw-alias-label-tertiary);white-space:nowrap}',
       '.mcItem{display:flex;flex-direction:column;min-width:0}',
-      '.mcRow{box-sizing:border-box;display:flex;align-items:center;gap:7px;width:100%;min-height:34px;',
-      'margin:0;padding:5px 8px;border:0;border-radius:var(--dsw-radius-md);background:transparent;',
-      'color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;line-height:20px;font-weight:400;',
+      '.mcRow{box-sizing:border-box;display:flex;flex-wrap:wrap;align-items:center;gap:8px;width:100%;min-height:44px;',
+      'margin:0;padding:8px 10px;border:0;border-radius:var(--dsw-radius-md);background:transparent;',
+      'color:var(--dsw-alias-label-primary);font:inherit;font-size:14px;line-height:20px;font-weight:400;',
       'text-align:left;cursor:pointer;outline:none;appearance:none;-webkit-appearance:none}',
       '@media (hover:hover){.mcRow:not(:disabled):hover{background:var(--dsw-alias-interactive-bg-hover)}}',
       '.mcRow:focus-visible{background:var(--dsw-alias-interactive-bg-hover);',
@@ -258,22 +340,27 @@ window.__ModuleLoader__.load({
       'outline-offset:-2px}',
       '.mcRow:disabled{color:var(--dsw-alias-label-dimmed);cursor:default;opacity:.6}',
       '.mcCheck{box-sizing:border-box;flex:none;display:inline-flex;align-items:center;justify-content:center;',
-      'width:16px;height:16px;border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-sm);',
-      'background:transparent;color:var(--dsw-alias-label-primary-foreground);font-size:11px;line-height:1;',
+      'width:20px;height:20px;border:1px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-sm);',
+      'background:transparent;color:var(--dsw-alias-label-primary-foreground);font-size:13px;line-height:1;',
       'pointer-events:none}',
       '.mcCheckOn{background:var(--dsw-alias-state-business-primary);border-color:transparent}',
-      '.mcName{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:inherit}',
-      '.mcChief{flex:none;display:inline-flex;align-items:center;height:16px;padding:0 5px;border-radius:999px;',
+      '.mcName{flex:1 1 96px;min-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:inherit}',
+      '.mcState{flex:none;display:inline-flex;align-items:center;min-height:22px;padding:0 8px;border-radius:999px;',
+      'border:1px solid var(--dsw-alias-border-l4);color:var(--dsw-alias-label-secondary);',
+      'font-size:12px;line-height:20px;font-weight:500;white-space:nowrap;pointer-events:none}',
+      '.mcStateOn{border-color:transparent;background:var(--dsw-alias-state-business-primary);',
+      'color:var(--dsw-alias-label-primary-foreground)}',
+      '.mcChief{flex:none;display:inline-flex;align-items:center;height:20px;padding:0 6px;border-radius:999px;',
       'border:.5px solid var(--dsw-alias-border-l4);',
       'border-color:color-mix(in srgb,var(--dsw-alias-state-business-primary) 45%,transparent);',
       'background:var(--dsw-alias-bg-layer-2);',
       'background:color-mix(in srgb,var(--dsw-alias-state-business-primary) 12%,transparent);',
-      'color:var(--dsw-alias-state-business-primary);font-size:10px;line-height:1;font-weight:500;',
+      'color:var(--dsw-alias-state-business-primary);font-size:11px;line-height:1;font-weight:600;',
       'white-space:nowrap;pointer-events:none}',
       '.mcEffortRow{display:flex;flex-direction:column;gap:6px;min-width:0;margin:0 8px 8px;',
       'padding:7px 8px 9px;border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-1)}',
       '.mcEffortHead{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;',
-      'font-size:11px;line-height:16px;color:var(--dsw-alias-label-tertiary)}',
+      'font-size:12px;line-height:17px;color:var(--dsw-alias-label-secondary)}',
       '.mcEffortLabel{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
       '.mcEffortValue{flex:none;font-weight:500;color:var(--dsw-alias-state-business-primary);white-space:nowrap}',
       '.mcSliderHost{width:100%;min-width:0}',
@@ -285,17 +372,32 @@ window.__ModuleLoader__.load({
       'var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary))}',
       '.mcSelect:disabled{opacity:.55;cursor:default}',
       '.mcNote{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0;padding:2px 8px;',
-      'font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary);overflow-wrap:anywhere}',
+      'font-size:13px;line-height:19px;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}',
       '.mcNoteError{color:var(--dsw-alias-state-error-primary)}',
       '.mcNoteWarn{color:var(--dsw-alias-state-warn-primary)}',
       '.mcOrphanHint{margin:0 8px 4px;padding:0;font-size:11px;line-height:16px;color:var(--dsw-alias-label-tertiary)}',
       '.mcAlert{padding:6px 8px;border-radius:var(--dsw-radius-md);background:var(--dsw-alias-interactive-bg-hover-danger)}',
-      '.mcBtn{box-sizing:border-box;flex:none;height:22px;padding:0 8px;font:inherit;font-size:11px;line-height:18px;',
+      '.mcBtn{box-sizing:border-box;flex:none;min-height:32px;padding:0 12px;font:inherit;font-size:13px;line-height:18px;',
       'cursor:pointer;color:var(--dsw-alias-label-secondary);background:transparent;',
       'border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-sm)}',
       '.mcBtn:focus-visible{outline:var(--dsw-focus-ring-width,2px) solid ',
       'var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:1px}',
       '@media (hover:hover){.mcBtn:hover{background:var(--dsw-alias-interactive-bg-hover)}}',
+      '.mcQuickStartWrap{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0;max-width:100%}',
+      '.mcQuickStart{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;',
+      'min-height:36px;margin:0;padding:0 14px;border:0;border-radius:999px;cursor:pointer;',
+      'background:var(--dsw-alias-state-business-primary);color:var(--dsw-alias-label-primary-foreground);',
+      'font:inherit;font-size:13px;line-height:18px;font-weight:600;white-space:nowrap}',
+      '.mcQuickStart:focus-visible{outline:var(--dsw-focus-ring-width,2px) solid ',
+      'var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:2px}',
+      '.mcQuickStart:disabled{opacity:.6;cursor:default}',
+      '@media (hover:hover){.mcQuickStart:not(:disabled):hover{filter:brightness(1.05)}}',
+      '.mcQuickStartOn{display:inline-flex;align-items:center;gap:6px;font-size:13px;line-height:18px;',
+      'font-weight:600;color:var(--dsw-alias-state-business-primary);white-space:nowrap}',
+      '.mcQuickStartError{font-size:12px;line-height:18px;color:var(--dsw-alias-state-error-primary);',
+      'flex-basis:100%;max-width:100%;overflow-wrap:anywhere}',
+      '.mcQuickStartNote{font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary);',
+      'flex-basis:100%;max-width:100%;overflow-wrap:anywhere}',
       // ---- Adaptive provider routing settings page ----
       '.mrPage{display:flex;flex-direction:column;gap:12px;padding:4px 2px;min-width:0}',
       '.mrIntro{margin:0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}',
@@ -330,12 +432,17 @@ window.__ModuleLoader__.load({
       '.mrProv{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
       '.mrProvId{color:var(--dsw-alias-label-caption);font-size:11px;margin-left:6px}',
       '.mrActions{display:inline-flex;align-items:center;gap:4px;flex:none}',
-      '.mrMini{box-sizing:border-box;height:22px;padding:0 7px;font:inherit;font-size:11px;line-height:18px;cursor:pointer;',
+      '.mrMini{box-sizing:border-box;min-height:32px;padding:0 9px;font:inherit;font-size:12px;line-height:18px;cursor:pointer;',
       'color:var(--dsw-alias-label-secondary);background:transparent;border:.5px solid var(--dsw-alias-border-l4);',
       'border-radius:var(--dsw-radius-sm)}',
       '@media (hover:hover){.mrMini:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}}',
       '.mrMini:disabled{opacity:.4;cursor:default}',
       '.mrEmpty{margin:0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}',
+      '.mrAdvanced{margin-top:2px;padding-top:8px;border-top:1px solid var(--dsw-alias-border-l2)}',
+      '.mrSummary{cursor:pointer;padding:4px 0;font-size:13px;line-height:20px;font-weight:500;',
+      'color:var(--dsw-alias-label-secondary)}',
+      '.mrSummary:focus-visible{outline:var(--dsw-focus-ring-width,2px) solid ',
+      'var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:2px}',
     ].join('')
 
     // ---------------------------------------------------------------------------
@@ -535,6 +642,42 @@ window.__ModuleLoader__.load({
           : [...currentModels, { provider, model, effort }]
       } else {
         nextModels = currentModels.filter(item => routeKey(item.provider, item.model) !== route)
+      }
+      const result = []
+      let placed = false
+      for (const candidate of base) {
+        if (candidate.sessionId !== sessionId) {
+          result.push(candidate)
+          continue
+        }
+        if (placed) continue
+        placed = true
+        if (nextModels.length > 0) result.push({ sessionId, models: nextModels })
+      }
+      if (!placed && nextModels.length > 0) result.push({ sessionId, models: nextModels })
+      return result
+    }
+
+    /**
+     * Replace one conversation's whole mix in a `sessions` array. Other
+     * conversations stay untouched; malformed entries are normalized away; an
+     * empty list removes the conversation's entry. The "Pick for me" and "Clear
+     * all" actions use this so one tap can set or clear the complete roster.
+     */
+    function withSessionModels(sessions, sessionId, models) {
+      if (typeof sessionId !== 'string' || sessionId.trim() === '') return sessions
+      const base = normalizeSessions(sessions)
+      const nextModels = []
+      for (const item of Array.isArray(models) ? models : []) {
+        if (item === null || item === undefined || typeof item !== 'object') continue
+        const provider = typeof item.provider === 'string' ? item.provider : ''
+        const model = typeof item.model === 'string' ? item.model : ''
+        if (provider === '' || model === '') continue
+        nextModels.push({
+          provider,
+          model,
+          effort: typeof item.effort === 'string' ? item.effort : '',
+        })
       }
       const result = []
       let placed = false
@@ -1027,7 +1170,6 @@ window.__ModuleLoader__.load({
       return h('div', { className: 'mrPage', 'data-routing-settings': '1' },
         h('style', null, CSS),
         h('p', { className: 'mrIntro' }, t('routingIntro')),
-        rows.length > 0 ? h('p', { className: 'mrNote' }, t('routingDragHint')) : null,
         h('div', { className: 'mrToolbar' },
           h('label', { className: 'mrToggle' },
             h('input', {
@@ -1045,7 +1187,11 @@ window.__ModuleLoader__.load({
           h('span', null, t('catalogError')),
           h('button', { type: 'button', className: 'mrBtn', onClick: () => { void catalogStore.retry() } }, t('catalogRetry'))) : null,
         !loading && !failed && rows.length === 0 ? h('p', { className: 'mrEmpty' }, t('routingEmpty')) : null,
-        rows.map(row => {
+        h('details', { className: 'mrAdvanced' },
+          h('summary', { className: 'mrSummary' }, t('routingAdvanced')),
+          h('p', { className: 'mrNote' }, t('routingSimple')),
+          rows.length > 0 ? h('p', { className: 'mrNote' }, t('routingDragHint')) : null,
+          rows.map(row => {
           const ordered = effectiveOrder(row, routes)
           const multiple = ordered.length > 1
           return h('div', { key: row.key, className: 'mrGroup', 'data-variant': row.key },
@@ -1082,7 +1228,7 @@ window.__ModuleLoader__.load({
                     'aria-label': t('routingMoveDown', { provider: group.entries[0].providerName }),
                     onClick: () => move(row, group.provider, 1),
                   }, '↓'))))))
-        }))
+          })))
     }
 
     /**
@@ -1265,6 +1411,36 @@ window.__ModuleLoader__.load({
         }
       }
       return best
+    }
+
+    /**
+     * Up to `limit` (default 2) recommended models for the one-tap "Pick for me"
+     * action: the highest-priority chat models in the visible catalog, one entry
+     * per model variant, in priority order. The mixed pseudo-provider, hidden
+     * models, empty groups and non-chat models are skipped. Returns plain roster
+     * entries with no effort so the model's own default applies.
+     */
+    function recommendedModels(groups, limit = 2) {
+      const max = typeof limit === 'number' && limit > 0 ? Math.floor(limit) : 2
+      const candidates = []
+      let order = 0
+      for (const group of filterGroups(groups, '')) {
+        for (const model of modelsOf(group)) {
+          candidates.push({ group, model, priority: priorityOf(model.id), order })
+          order += 1
+        }
+      }
+      candidates.sort((left, right) => left.priority - right.priority || left.order - right.order)
+      const seen = new Set()
+      const picks = []
+      for (const candidate of candidates) {
+        const variant = describeVariant(candidate.model.id, modelName(candidate.model)).key
+        if (seen.has(variant)) continue
+        seen.add(variant)
+        picks.push({ provider: candidate.group.id, model: candidate.model.id, effort: '' })
+        if (picks.length >= max) break
+      }
+      return picks
     }
 
     // ---------------------------------------------------------------------------
@@ -2769,6 +2945,8 @@ window.__ModuleLoader__.load({
       const visible = validSession && !isChild && mixedRouteSelected(selection)
 
       const [query, setQuery] = React.useState('')
+      const [clearArmed, setClearArmed] = React.useState(false)
+      const [pickArmed, setPickArmed] = React.useState(false)
       const searchRef = React.useRef(null)
       const crewRef = React.useRef(null)
       const writerRef = React.useRef(null)
@@ -2824,7 +3002,11 @@ window.__ModuleLoader__.load({
 
       if (!validSession) return null
       if (isChild) return null
-      if (!mixedRouteSelected(selection)) return null
+      if (!mixedRouteSelected(selection)) {
+        return h('div', { className: 'mcCrew mcHintOnly' },
+          h('style', null, CSS),
+          h('p', { className: 'mcNote mcEntryHint', role: 'note' }, t('entryHint')))
+      }
 
       const lock = Boolean(locked) || snapshot.status !== 'ready' || snapshot.writable !== true
       const saving = writerState.saving === true
@@ -2873,6 +3055,49 @@ window.__ModuleLoader__.load({
       // actually loaded; during the first load or a hard error we cannot tell what is
       // missing, so a failed/loading catalog never labels the mix as orphaned.
       const orphans = catalog.status === 'ready' ? orphanModels(mix, groups) : []
+
+      const pickForMeDisabled = lock || loading || catalogFailed || groupsEmpty
+
+      /** One tap: use the two most suitable models currently in the catalog. */
+      const pickForMe = () => {
+        if (lock) return
+        const picks = recommendedModels(groups)
+        if (picks.length === 0) return
+        if (mix.length > 0 && !pickArmed) {
+          setClearArmed(false)
+          setPickArmed(true)
+          return
+        }
+        setPickArmed(false)
+        setClearArmed(false)
+        writer.dispatch(entries => withSessionModels(entries, sessionId, picks))
+      }
+
+      /** Two taps: the first asks for confirmation, the second clears the mix. */
+      const clearAll = () => {
+        if (lock) return
+        if (!clearArmed) {
+          setPickArmed(false)
+          setClearArmed(true)
+          return
+        }
+        setClearArmed(false)
+        writer.dispatch(entries => withSessionModels(entries, sessionId, []))
+      }
+
+      const pickForMeReason = !pickForMeDisabled
+        ? ''
+        : groupsEmpty
+          ? t('pickForMeEmpty')
+          : catalogFailed
+            ? t('catalogError')
+            : loading || configLoading
+              ? t('mixLoading')
+              : unavailable
+                ? t('mixUnavailable')
+                : readOnly
+                  ? t('mixReadOnly')
+                  : ''
 
       const onSearchKeyDown = event => {
         if (event === null || event === undefined) return
@@ -2927,6 +3152,8 @@ window.__ModuleLoader__.load({
 
       const toggle = (group, model, variantKey) => {
         if (lock) return
+        setClearArmed(false)
+        setPickArmed(false)
         // Capture the intent (include vs exclude) from the writer's live optimistic
         // state, so the action is absolute. Rapid double-clicks still alternate
         // (the first dispatch updates the live state synchronously), and replaying
@@ -3009,6 +3236,8 @@ window.__ModuleLoader__.load({
 
       const removeOrphan = (event, orphan) => {
         if (lock) return
+        setClearArmed(false)
+        setPickArmed(false)
         const target = event !== null && event !== undefined ? event.currentTarget : undefined
         parkOrphanFocus(target)
         // Absolute removal: rapid double-clicks stay a removal and a conflict replay
@@ -3143,6 +3372,10 @@ window.__ModuleLoader__.load({
               'aria-hidden': 'true',
             }, picked !== undefined ? '\u2713' : ''),
             h('span', { className: 'mcName' }, name),
+            h('span', {
+              className: `mcState${picked !== undefined ? ' mcStateOn' : ''}`,
+              'aria-hidden': 'true',
+            }, picked !== undefined ? t('rowStateOn') : t('rowStateAdd')),
             typeof rowBalance === 'string' && rowBalance !== ''
               ? h('span', { className: 'mcRowBalance' }, rowBalance)
               : null,
@@ -3190,11 +3423,43 @@ window.__ModuleLoader__.load({
             h('span', { className: 'mcHeadDot', 'aria-hidden': 'true' }),
             t('mixLabel')),
           h('span', { className: 'mcHeadRight' },
-            saving ? h('span', { className: 'mcSaving', role: 'status' }, t('mixSaving')) : null,
-            mix.length === 0 ? null : h('span', { className: 'mcHeadCount' }, `${mix.length}${t('mixOn')}`))),
-        chief === undefined
-          ? null
-          : h('p', { className: 'mcChiefLine' }, t('chiefLine', { model: chiefName })),
+            saving ? h('span', { className: 'mcSaving', role: 'status' }, t('mixSaving')) : null)),
+        h('div', { className: 'mcEasy' },
+          chief === undefined
+            ? h('p', { className: 'mcChiefLine mcChiefNone', role: 'status', 'aria-live': 'polite' }, t('chiefNone'))
+            : h('div', { className: 'mcNow', role: 'status', 'aria-live': 'polite' },
+              h('p', { className: 'mcChiefLine' }, t('chiefLine', { model: chiefName })),
+              mix.length > 1
+                ? h('p', { className: 'mcHelpersLine' }, t('helpersLine', { count: String(mix.length - 1) }))
+                : null),
+          h('p', { className: 'mcEasyHelp' }, t('crewWhat')),
+          h('p', { className: 'mcEasyHelp' }, t('crewHelp')),
+          h('div', { className: 'mcQuick' },
+            h('button', {
+              type: 'button',
+              role: 'menuitem',
+              className: 'mcQuickPrimary',
+              disabled: pickForMeDisabled,
+              'aria-label': pickArmed && mix.length > 0 ? t('pickForMeConfirmAria') : t('pickForMeAria'),
+              'aria-describedby': pickForMeReason === '' ? undefined : 'mcQuickReason',
+              title: groupsEmpty || loading || catalogFailed
+                ? t('pickForMeEmpty')
+                : (pickArmed && mix.length > 0 ? t('pickForMeConfirmAria') : t('pickForMeAria')),
+              onClick: pickForMe,
+            }, pickArmed && mix.length > 0 ? t('pickForMeConfirm') : t('pickForMe')),
+            pickForMeReason === ''
+              ? null
+              : h('p', { className: 'mcEasyHelp', id: 'mcQuickReason' }, pickForMeReason),
+            mix.length > 0
+              ? h('button', {
+                type: 'button',
+                role: 'menuitem',
+                className: `mcQuickGhost${clearArmed ? ' mcQuickDanger' : ''}`,
+                disabled: lock,
+                'aria-label': clearArmed ? t('clearAllConfirm') : t('clearAllAria'),
+                onClick: clearAll,
+              }, clearArmed ? t('clearAllConfirm') : t('clearAll'))
+              : null)),
         showSearch
           ? h('div', { className: 'mcSearchRow' },
             h('input', {
@@ -3281,16 +3546,208 @@ window.__ModuleLoader__.load({
         noMatch
           ? h('p', { className: 'mcNote' }, t('searchEmpty'))
           : null,
-        mix.length === 0 && !groupsEmpty && hasVisibleRows
-          && !loading && !catalogFailed && !configLoading && !unavailable
-          ? h('p', { className: 'mcNote' }, t('mixNone'))
-          : null,
         error === null || error === undefined
           ? null
-          : h('div', { className: 'mcNote mcNoteError mcAlert', role: 'alert' },
+          : h('div', {
+            className: 'mcNote mcNoteError mcAlert',
+            role: 'alert',
+            title: error.message === undefined || error.message === '' ? undefined : String(error.message),
+          },
             error.kind === 'conflict'
               ? h('span', null, t('mixConflict'))
-              : h('span', null, `${t('mixFailed')}${error.message === undefined || error.message === '' ? t('unknownError') : error.message}`)))
+              : h('span', null, t('mixFailedRetry'))))
+    }
+
+    /**
+     * Composer quick-start button: one click fills a missing or short roster
+     * with the two recommended models and switches this conversation to the
+     * mixed route. Shows a plain "on" status once both parts are in place.
+     */
+    function QuickStartButton(props) {
+      const { t, form, remote, sessionId, getModelDirectories } = props
+      const validSession = typeof sessionId === 'string' && sessionId.trim() !== ''
+      const snapshot = useFormSnapshot(form)
+      const addressedChild = typeof props.useSession === 'function'
+        ? props.useSession(session => session !== null && session !== undefined
+          && session.subagent !== null && session.subagent !== undefined)
+        : false
+      const listedChild = typeof props.useSessions === 'function'
+        ? props.useSessions(state => {
+          const entry = state !== null && state !== undefined && state.byId !== undefined
+            ? state.byId[sessionId]
+            : undefined
+          return entry !== null && entry !== undefined && entry.origin === 'subagent'
+        })
+        : false
+      const selection = typeof props.useProjection === 'function' ? props.useProjection('modelSelection') : undefined
+      const isChild = addressedChild === true || listedChild === true
+      const [busy, setBusy] = React.useState(false)
+      const [error, setError] = React.useState('')
+      const [errorDetail, setErrorDetail] = React.useState('')
+      const writerRef = React.useRef(null)
+      if (writerRef.current === null) writerRef.current = createMixWriter({ form })
+      const writer = writerRef.current
+      const writerState = React.useSyncExternalStore(writer.subscribe, writer.getSnapshot)
+      const catalogStore = catalogStoreFor(remote)
+      const catalog = React.useSyncExternalStore(catalogStore.subscribe, catalogStore.getSnapshot)
+      const hiddenSet = useHiddenModels()
+      const mixed = mixedRouteSelected(selection)
+      const lock = snapshot.status !== 'ready' || snapshot.writable !== true
+      const lockReason = snapshot.status === 'unavailable'
+        ? t('mixUnavailable')
+        : snapshot.status === 'loading'
+          ? t('mixLoading')
+          : lock ? t('mixReadOnly') : ''
+      const sessions = writerState.desired !== null ? writerState.desired : entriesOf(snapshot)
+      const mix = mixOfEntries(sessions, sessionId)
+      const groups = filterHiddenGroups(catalog.groups, hiddenSet)
+      const usableCount = catalog.status === 'ready'
+        ? mix.length - orphanModels(mix, groups).length
+        : mix.length
+      const on = mixed && usableCount >= 2
+
+      React.useEffect(() => {
+        writer.sync()
+      }, [writer, snapshot])
+      React.useEffect(() => {
+        writer.attach()
+        return () => { void writer.detach() }
+      }, [writer])
+      React.useEffect(() => {
+        if (!validSession || isChild) return undefined
+        return catalogStore.activate()
+      }, [validSession, isChild, catalogStore])
+      React.useEffect(() => {
+        setBusy(false)
+        setError('')
+        setErrorDetail('')
+      }, [sessionId])
+      React.useEffect(() => {
+        if (mixed) {
+          setError('')
+          setErrorDetail('')
+        }
+      }, [mixed])
+
+      if (!validSession || isChild) return null
+
+      const start = async () => {
+        if (busy || lock) return
+        setBusy(true)
+        setError('')
+        setErrorDetail('')
+        try {
+          const scope = typeof getModelDirectories === 'function' ? getModelDirectories() : undefined
+          const directory = scope !== null && scope !== undefined && typeof scope.directoryFor === 'function'
+            ? scope.directoryFor(sessionId)
+            : undefined
+          if (directory === undefined || directory === null || typeof directory.select !== 'function') {
+            const failure = new Error(t('quickStartNoSelection'))
+            failure.visible = true
+            throw failure
+          }
+          const before = catalogStore.getSnapshot()
+          if (before.status === 'error') await catalogStore.retry()
+          else await catalogStore.ensure()
+          const cat = catalogStore.getSnapshot()
+          const freshGroups = filterHiddenGroups(cat.groups, hiddenSet)
+          if (cat.status === 'error' && freshGroups.length === 0) {
+            const failure = new Error(t('catalogError'))
+            failure.visible = true
+            throw failure
+          }
+          const liveSessions = writer.getState().desired !== null ? writer.getState().desired : entriesOf(form.getSnapshot())
+          const liveMix = mixOfEntries(liveSessions, sessionId)
+          const liveUsable = liveMix.length - orphanModels(liveMix, freshGroups).length
+          if (liveUsable < 2) {
+            const candidates = recommendedModels(freshGroups, 8)
+            const nextMix = [...liveMix]
+            const seenRoutes = new Set(nextMix.map(item => routeKey(item.provider, item.model)))
+            const seenVariants = new Set()
+            for (const item of nextMix) {
+              if (orphanModels([item], freshGroups).length > 0) continue
+              const variant = variantKeyOfRoute(freshGroups, item.provider, item.model)
+              if (variant !== '') seenVariants.add(variant)
+            }
+            let usable = liveUsable
+            for (const pick of candidates) {
+              if (usable >= 2) break
+              const pickRoute = routeKey(pick.provider, pick.model)
+              if (seenRoutes.has(pickRoute)) continue
+              const variant = variantKeyOfRoute(freshGroups, pick.provider, pick.model)
+              if (variant !== '' && seenVariants.has(variant)) continue
+              nextMix.push(pick)
+              seenRoutes.add(pickRoute)
+              if (variant !== '') seenVariants.add(variant)
+              usable += 1
+            }
+            if (usable < 2) {
+              const failure = new Error(t('quickStartNeedTwo'))
+              failure.visible = true
+              throw failure
+            }
+            if (nextMix.length !== liveMix.length) {
+              writer.dispatch(entries => withSessionModels(entries, sessionId, nextMix))
+              await writer.whenIdle()
+              const writeError = writer.getState().error
+              if (writeError !== null && writeError !== undefined) {
+                const failure = new Error(t('mixFailedRetry'))
+                failure.visible = true
+                throw failure
+              }
+            }
+          }
+          const current = directory.store !== undefined && directory.store !== null
+            && typeof directory.store.getSnapshot === 'function'
+            ? directory.store.getSnapshot().current
+            : undefined
+          const alreadyMixed = current !== null && current !== undefined
+            && current.provider === MIXED_PROVIDER && current.model === MIXED_MODEL
+          if (!alreadyMixed) {
+            const result = await directory.select({ provider: MIXED_PROVIDER, model: MIXED_MODEL })
+            if (result !== undefined && result !== null && result.ok === false) {
+              const detail = result.error !== null && result.error !== undefined && typeof result.error.message === 'string'
+                ? result.error.message
+                : ''
+              const code = result.error !== null && result.error !== undefined && typeof result.error.code === 'string'
+                ? result.error.code
+                : ''
+              const held = code.includes('writer-held') || detail.includes('writer-held')
+              const failure = new Error(held ? t('quickStartBusyStream') : (detail !== '' ? detail : t('quickStartError')))
+              failure.visible = held || detail === ''
+              throw failure
+            }
+          }
+        } catch (failure) {
+          const detail = messageOf(failure)
+          setError(failure !== null && failure !== undefined && failure.visible === true
+            ? (detail !== '' ? detail : t('quickStartError'))
+            : t('quickStartError'))
+          setErrorDetail(detail)
+        } finally {
+          setBusy(false)
+        }
+      }
+
+      const label = busy
+        ? (mixed ? t('quickStartFilling') : t('quickStartBusy'))
+        : (mixed ? t('quickStartFill') : t('quickStart'))
+      const detailTitle = errorDetail !== '' ? errorDetail : undefined
+
+      return h('div', { className: 'mcQuickStartWrap' },
+        h('style', null, CSS),
+        on
+          ? h('span', { className: 'mcQuickStartOn', role: 'status', title: t('quickStartOnHint') }, t('quickStartDone'))
+          : h('button', {
+            type: 'button',
+            className: 'mcQuickStart',
+            disabled: busy || lock,
+            'aria-busy': busy ? 'true' : undefined,
+            title: t('quickStartAria'),
+            onClick: () => { void start() },
+          }, label),
+        lock && lockReason !== '' ? h('span', { className: 'mcQuickStartNote', role: 'status' }, lockReason) : null,
+        error === '' ? null : h('span', { className: 'mcQuickStartError', role: 'alert', title: detailTitle }, error))
     }
 
     // ---------------------------------------------------------------------------
@@ -3316,11 +3773,13 @@ window.__ModuleLoader__.load({
         defaultEffortOf,
         routeKey,
         withModel,
+        withSessionModels,
         isMixedRoute,
         mixedRouteSelected,
         currentStopIndex,
         priorityOf,
         chiefOf,
+        recommendedModels,
         filterGroups,
         familyViewOf,
         filterFamilies,
@@ -3339,6 +3798,7 @@ window.__ModuleLoader__.load({
         groupBalanceText,
         InlineEffortHost,
         EffortSelect,
+        QuickStartButton,
         officialModelName,
         variantKeyOfName,
         describeVariant,
@@ -3378,6 +3838,17 @@ window.__ModuleLoader__.load({
           }
         }
 
+        // Same lazy pattern for the session model-selection service: the quick
+        // start button only needs it when clicked, and a profile without the
+        // model picker must still load the rest of this plugin.
+        const getModelDirectories = () => {
+          try {
+            return typeof ctx.get === 'function' ? ctx.get('modelDirectories') : undefined
+          } catch {
+            return undefined
+          }
+        }
+
         const registerPanel = name => {
           try {
             ctx.slots.inject(name, () => ctx.slots.register({
@@ -3407,6 +3878,26 @@ window.__ModuleLoader__.load({
         // and we register the same panel there. Without this the mixed-model
         // roster/sliders vanish while the family picker is active.
         registerPanel('dsh-model-family-picker.options')
+
+        // One-click start next to the composer: fill the roster and switch the
+        // current conversation to the mixed route without opening the model menu.
+        try {
+          ctx.slots.inject('conversation.input.right', () => ctx.slots.register({
+            name: 'conversation.input.right',
+            id: 'model-crew-quick-start',
+            order: 60,
+            label: () => t('quickStart'),
+            inject: () => ({
+              t,
+              form,
+              remote: ctx.remote,
+              locale: ctx.locale,
+              getModelDirectories,
+            }),
+          }, QuickStartButton))
+        } catch {
+          // No composer input-right slot in this composition.
+        }
 
         // Adaptive routing settings page: arrange provider order per model
         // variant in Settings → Model routing.
