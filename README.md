@@ -7,7 +7,7 @@
 ## 怎么用
 
 1. 打开输入框的**模型下拉**，在「**混合模型**」分组里选同名的「**混合模型**」这一行（路由 `model-crew/mixed`）——provider 分组与可选行同名，选中后输入框 trigger 也显示「**混合模型**」。当前会话的每次请求由名单里的**总理**执行（名单为空时按下面的回退规则）。
-2. 选中后，下拉**最下面**（agent-team 之后，slot `conversation.input.model.options`，`order: 100`）出现勾选面板。面板只在本会话处于混合路由时显示，子代理会话不显示。**启用 `dsh-model-family-picker` 时**（当前 profile 已启用），在模型列表里点「混合模型」后菜单不会关闭，而是直接回到根菜单并显示勾选面板；焦点留在输入框的模型按钮上，按 ↓/Tab 可进入面板，不用再重新打开菜单（需要 family picker 0.4.0+）。
+2. 选中后，下拉**最下面**（agent-team 之后，slot `conversation.input.model.options`，`order: 100`）出现勾选面板。面板只在本会话处于混合路由时显示，子代理会话不显示。**启用 `dsh-model-family-picker` 时**（当前 profile 已启用），在模型列表里点「混合模型」后菜单不会关闭，而是直接回到根菜单并显示勾选面板；焦点留在输入框的模型按钮上，菜单保持打开，按 ↓/Tab 回到菜单后可进入勾选面板，不用再重新打开菜单（需要 family picker 0.4.0+）。
 3. 在面板里操作：
    - **整行左键点击** = 勾选/取消（整行是一个 `button[role=switch]`，不是只点复选框）。
    - 勾选后，若该型号公布了多个推理档位，行下方出现**它自己的**思考等级滑条；档位与名称完全用该型号公布的（DeepSeek 4 档、端脑云 5 档、GPT 可能 7 档）。没有推理元数据的型号不显示滑条、也不存 effort；没有 4 档兜底。
@@ -121,7 +121,7 @@
 
 - 目录：模块级缓存（30s TTL）+ 单飞；重开菜单即时显示缓存；过期后台刷新且**不清空**已有列表（不闪烁；档位列表/名称没变时滑条不重挂，变了才重挂）；首次空结果 1.2s 后最多重读 2 次；失败保留旧列表并提示/「重新读取」；部分提供商目录失败给非阻塞警告，不影响其它分组；error/stale/partial 三种提示都可重试；目录不含 `model-crew` 伪分组与非对话模型。
 - 搜索是本地过滤；隐藏/清空时重置查询，不触发目录重读；`/` 只在面板内聚焦搜索框（条件见「怎么用」）；孤儿组不受搜索过滤。
-- 余额：60s 缓存、按提供商去重、失败冷却一个 TTL；账号余额经可选的 `ctx.get('remote.account')` 懒解析（不注入 `remote.account`）；WorkBuddy 积分走同一余额中继（Host 读 `workbuddy-to-dsh` 的本地桥 `/v1/quota`），`CREDITS` 显示为 `375 积分`，混合面板逐行可见。
+- 余额：60s 缓存、按提供商去重、失败冷却一个 TTL；账号余额经可选的 `ctx.get('remote.account')` 懒解析（不注入 `remote.account`）；WorkBuddy 积分走同一余额中继（Host 读 `workbuddy-to-dsh` 的本地桥 `/v1/quota`），按 ¥50/1,000 积分折算成人民币显示，混合面板逐行可见。
 - 写入：单飞合并、不锁 UI、不重挂滑条（保存只更新档位值）；`detach` 后继续排空。
 - 滑条：同一档位列表 + `label` + `disabled` 下只挂载一次，调档/`activeId`、分组名、型号名走 `update`；档位列表、`label`、`disabled` 变化会重挂以保持正确显示。
 
@@ -204,7 +204,7 @@ Use a set of added models **inside one conversation**: you tick the participants
 ## How to use
 
 1. Open the composer's **model dropdown** and pick the **混合模型** row in the **混合模型** (Model crew) group (route `model-crew/mixed`) — the provider group and its selectable row share the name, and the trigger then also shows **混合模型**. Each request of this conversation runs on the roster's **chief** (an empty roster uses the fallback rules below).
-2. The tick panel then appears at the **bottom** of the dropdown (after agent-team; slot `conversation.input.model.options`, `order: 100`). It is shown only while this conversation is on the mixed route; subagent sessions do not see it. **With `dsh-model-family-picker` enabled** (the current profile), choosing 「混合模型」 in the model list keeps the menu open and returns to the root menu with the tick panel already showing; focus stays on the composer's model trigger, and ↓/Tab enters the panel, so you do not need to reopen the menu (requires family picker 0.4.0+).
+2. The tick panel then appears at the **bottom** of the dropdown (after agent-team; slot `conversation.input.model.options`, `order: 100`). It is shown only while this conversation is on the mixed route; subagent sessions do not see it. **With `dsh-model-family-picker` enabled** (the current profile), choosing 「混合模型」 in the model list keeps the menu open and returns to the root menu with the tick panel already showing; focus stays on the composer's model trigger, the menu stays open, and ↓/Tab returns to the menu and reaches the panel, so you do not need to reopen the menu (requires family picker 0.4.0+).
 3. In the panel:
    - **Left-click a whole row** to tick/untick it (the row is a `button[role=switch]`, not just a checkbox).
    - After ticking, a model that advertises several reasoning levels gets **its own** effort slider below the row; stops and names are exactly what the model advertises (DeepSeek 4, Cephalon 5, GPT may have 7). A model without reasoning metadata gets no slider and stores no effort; there is no generic 4-stop fallback.
