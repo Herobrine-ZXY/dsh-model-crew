@@ -18,6 +18,18 @@
 4. 名单**只对当前这场对话生效**，换一场互不影响；改动即时保存，没有保存键。
 5. **点击不会误关菜单**：点面板里的标题、分组名、空白、说明、搜索框、滑条或重试按钮都不会关闭菜单；只有菜单外点击或 `Escape` 关闭（宿主行为）。目录读取失败、刷新失败、部分提供商失败三种提示都带「重新读取」重试按钮（`role="menuitem"`，可被 Tab/方向键到达）。
 
+### 自适应模型路由与「模型路由」设置页
+
+选择模型时只需要选**模型型号**，不再选提供商：同一型号在多个提供商下的行会合并为一行（`DeepSeek-V4.1-Flash` 与 `DeepSeek-V4-Pro` 分开，不会因为同属 DeepSeek 家族而混在一起），行上选的是当前排序里的第一个提供商，实际请求由 Host 端的 `llm/stream` 路由器按顺序尝试提供商。
+
+- **设置页**：设置 → **模型路由**（`settings.section`，id `model-crew-routing`，`order: 36`）。列表与模型选择列表同步：只显示模型选择列表中可见的型号（遵循隐藏/可见模型设置，以及各提供商自己的目录过滤），名称使用统一的官方型号名；每个型号列出提供它的各提供商，可用 ↑/↓ 调整尝试顺序，也可关闭「启用自适应提供商回退」。
+- **路由规则**：路由器读取实时的 LLM 目录，把不同提供商的模型 id 归一为同一型号（如 DeepSeek 账号的 `deepseek-flash` 与 WorkBuddy 的 `deepseek-v4.1-flash` → `DeepSeek-V4.1-Flash`），按设置里的 `routes` 顺序尝试；没有为某型号配置顺序时使用默认顺序（DeepSeek 账号 → DeepSeek 官方 → 目录中的其它提供商），配置里缺失的提供商会排在后面作为回退。
+- **何时切换**：提供商在尚未输出任何内容前返回额度/余额不足（`QUOTA`、`ACCOUNT_QUOTA`、`QUOTA_EXCEEDED`、`MODEL_QUOTA_EXCEEDED`等）、鉴权/凭据（`AUTH`、`MISSING_CREDENTIAL`、`ACCOUNT_SIGN_IN_REQUIRED` 等）、限流、服务不可用、超时/传输、模型缺失等失败时，自动切换到该型号的下一个提供商；内容拒绝、请求非法、上下文超限、取消等不切换；已经输出内容后的失败也不会重试到另一个提供商。
+- **自适应冷却**：失败按（型号, 提供商）记录冷却（默认 60 秒；失败自带 `providerRetryAfterMs` 或可解析的重置时间时使用该时间），冷却中的提供商会排到健康提供商之后，成功后清除；因此额度用尽的提供商不会在后续请求里被反复撞上，冷却结束后自动恢复优先顺序。`reasoningEffort` 会映射到目标提供商实际公布的档位（不支持时用目标默认档位或省略）。
+- **配置**：存在本插件 Config 的 `routingEnabled`（布尔，默认 `true`）与 `routes`（数组，`{ variant, name, providers: [...] }`），两者都是 `volatile`，保存后立即生效，不需要重启插件。插件不内置任何型号或提供商清单，目录变化与新提供商都会被自动发现。
+- **与 family picker 同步**：`dsh-model-family-picker` 在路由启用时把同一型号的多个提供商行合并成一行，trigger 只显示官方型号名；它通过本插件公开的 `window.__dshModelCrewRoutingConfig` 读取实时路由配置，并在设置保存后收到 `dsh-model-crew-routing-changed` 事件重新渲染。反之，本插件面板通过 family picker 的 `orderGroups` 同步隐藏模型与型号合并后的行/显示名。未安装 family picker 或未启用路由时，仍然保留原来的按提供商显示与选择方式。
+- **命名一致性**：`routing.js` 的 `officialModelName` / `variantKeyOfName`、本插件 `client.js` 的镜像以及 `dsh-model-family-picker` 的命名实现逐字一致，routing / family-picker-runtime 测试会校验这一点。
+
 ### 总理与优先级
 
 总理 = 已勾选模型里在优先级表中胜出的那个：表内越靠前越优先；表外型号排最后，同优先级按**勾选先后**。UI 上：总理所在行有「**总理**」徽标，面板标题下写着「**总理：<名称>**」；提示词段与 `crew_list` 也标总理，`crew_list` 还显示当前主模型（混合路由时即「混合模型」）。
@@ -57,10 +69,11 @@
 
 ### 余额
 
-分组标题右侧显示，每 60s 缓存并去重（搜索/重渲染/重开不重复请求）：
+启用家族选择器时显示在**每一行右侧**（行名带 `- 提供商`）；内置选择器（按提供商分组）时显示在分组标题右侧。每 60s 缓存并去重（搜索/重渲染/重开不重复请求）：
 
 - `deepseek-account`：账号余额（`remote.account.getBalance`；账号能力经可选的 `ctx.get('remote.account')` 懒解析，不注入 `remote.account`）；
 - 其它提供商：`api/dsh-account-balance-rows/balances?providers=…` 中继，需安装 `dsh-account-balance-rows`；`deepseek-official` 不借用账号余额；
+- `workbuddy`：同一中继（Host 读取 `workbuddy-to-dsh` 的本地桥 `/v1/quota`，本地回环令牌不出本机），积分按 **¥50/1,000 积分**（加量包挂牌价）折算成人民币显示，例如 `375 积分 ≈ ¥18.75`；需要 `workbuddy-to-dsh` 正在运行并已登录，否则该行不显示余额；汇率可在 `%DSH_HOME%/dsh-account-balance-rows.json` 的 `workbuddy.creditCnyPer1000` 覆盖；
 - 缺账号能力/中继时只是不显示余额，面板照常可用；失败保留旧值并冷却一个 TTL。
 
 分组展示名去掉 `-account` / 账号 / 账户 后缀再映射：`deepseek-account`→DeepSeek、`cephalon`→端脑云 等（`GROUP_NAMES`）。
@@ -105,7 +118,7 @@
 
 - 目录：模块级缓存（30s TTL）+ 单飞；重开菜单即时显示缓存；过期后台刷新且**不清空**已有列表（不闪烁；档位列表/名称没变时滑条不重挂，变了才重挂）；首次空结果 1.2s 后最多重读 2 次；失败保留旧列表并提示/「重新读取」；部分提供商目录失败给非阻塞警告，不影响其它分组；error/stale/partial 三种提示都可重试；目录不含 `model-crew` 伪分组与非对话模型。
 - 搜索是本地过滤；隐藏/清空时重置查询，不触发目录重读；`/` 只在面板内聚焦搜索框（条件见「怎么用」）；孤儿组不受搜索过滤。
-- 余额：60s 缓存、按提供商去重、失败冷却一个 TTL；账号余额经可选的 `ctx.get('remote.account')` 懒解析（不注入 `remote.account`）。
+- 余额：60s 缓存、按提供商去重、失败冷却一个 TTL；账号余额经可选的 `ctx.get('remote.account')` 懒解析（不注入 `remote.account`）；WorkBuddy 积分走同一余额中继（Host 读 `workbuddy-to-dsh` 的本地桥 `/v1/quota`），`CREDITS` 显示为 `375 积分`，混合面板逐行可见。
 - 写入：单飞合并、不锁 UI、不重挂滑条（保存只更新档位值）；`detach` 后继续排空。
 - 滑条：同一档位列表 + `label` + `disabled` 下只挂载一次，调档/`activeId`、分组名、型号名走 `update`；档位列表、`label`、`disabled` 变化会重挂以保持正确显示。
 
@@ -125,7 +138,7 @@
 - `~/.dsh/local-packages/dsh-codex-effort-slider/lib/client.js`
 - `~/.dsh/profiles/desktop/node_modules/dsh-codex-effort-slider/lib/client.js`（与上者同字节副本）
 
-（`~` 指用户主目录；本机实际位置在 `C:\Users\<user>\...`，即 `~/.dsh`。）
+（`~` 指用户主目录；本机实际位置在 `C:\Users\pyy31\...`，即 `~/.dsh`。）
 
 改动：`window.__dshCodexEffortSlider` 提供 `version`、`mount`、`CodexEffortSlider`；`mount(el, { state, disabled, label, onChange })` 返回带 `.update(state)` 的 disposer；行内 `title`/`aria-label` 用 `label`（如 `GLM-5.3 推理等级：High（←/→ 调档位） · v1.9.0`），行内不再提示滚轮/`↑↓`；主滑条行为不变；改前备份为 `client.js.bak-pre-model-crew-api`。
 
@@ -236,10 +249,11 @@ Selecting the 混合模型 row, like selecting any other model, makes the DSH se
 
 ### Balances
 
-Shown at the right of each group heading, cached for 60 s and de-duplicated (search/re-render/re-open does not re-request):
+Shown at the **right of each row** while the family picker is active (row names carry ` - provider`); with the shipped selector (provider groups) it sits at the right of each group heading. Cached for 60 s and de-duplicated (search/re-render/re-open does not re-request):
 
 - `deepseek-account`: the account balance (`remote.account.getBalance`; the optional account face is resolved lazily through `ctx.get('remote.account')`, without injecting `remote.account`);
 - other providers: the `api/dsh-account-balance-rows/balances?providers=…` relay, which needs `dsh-account-balance-rows`; `deepseek-official` never borrows the account balance;
+- `workbuddy`: the same relay (the Host reads the `workbuddy-to-dsh` local bridge's `/v1/quota`; the loopback token never leaves the machine) converts credits to CNY at **¥50 per 1,000 credits** (the add-on pack list price), so `375 积分 ≈ ¥18.75`; the row shows no balance unless `workbuddy-to-dsh` is running and signed in; override the rate with `workbuddy.creditCnyPer1000` in `%DSH_HOME%/dsh-account-balance-rows.json`;
 - a missing account/relay capability only hides balances — the panel keeps working; failures keep the last value and cool down for one TTL.
 
 Group titles strip `-account` / 账号 / 账户 suffixes and map known ids: `deepseek-account`→DeepSeek, `cephalon`→端脑云, etc. (`GROUP_NAMES`).
@@ -284,7 +298,7 @@ When `dsh-model-family-picker` is enabled (it overrides `conversation.input.mode
 
 - Catalog: module-level cache (30 s TTL) + single-flight; reopening the menu paints cached data at once; a stale refresh runs in the background and **never clears** the rows already on screen (no flicker; sliders stay mounted while the stop list/names are unchanged and only remount when they change); a first empty result is re-read up to 2 times after 1.2 s; failures keep the old list with a hint / “Reload”; partial provider failures show a non-blocking warning and leave other groups alone; all three notes (error/stale/partial) offer the retry button; the catalog excludes the `model-crew` pseudo group and non-chat models.
 - Search is local filtering; hiding/clearing it resets the query and never re-reads the catalog; `/` only focuses the search box from inside the panel (conditions under “How to use”); the orphan group is not filtered by search.
-- Balances: 60 s cache, per-provider de-duplication, failures cool down for one TTL; the account balance resolves its optional account face lazily through `ctx.get('remote.account')` (no `remote.account` injection).
+- Balances: 60 s cache, per-provider de-duplication, failures cool down for one TTL; the account balance resolves its optional account face lazily through `ctx.get('remote.account')` (no `remote.account` injection); WorkBuddy credits come through the same relay already converted to CNY (`¥18.75`, per row in the family view).
 - Writes: single-flight merging, no UI lock, no slider remount (a save only updates the effort value); queued writes keep draining after `detach`.
 - Sliders: under the same stop list + `label` + `disabled` a row mounts once; effort/`activeId`, group name and model name go through `update`; changes to the stop list, `label` or `disabled` remount it to keep the display correct.
 
@@ -304,7 +318,7 @@ The inline mount API is provided by `dsh-codex-effort-slider@1.9.0` and is fixed
 - `~/.dsh/local-packages/dsh-codex-effort-slider/lib/client.js`
 - `~/.dsh/profiles/desktop/node_modules/dsh-codex-effort-slider/lib/client.js` (a byte-identical copy)
 
-(`~` is the user's home directory; on this machine the actual location is under `C:\Users\<user>\...`, i.e. `~/.dsh`.)
+(`~` is the user's home directory; on this machine the actual location is under `C:\Users\pyy31\...`, i.e. `~/.dsh`.)
 
 Changes: `window.__dshCodexEffortSlider` exposes `version`, `mount` and `CodexEffortSlider`; `mount(el, { state, disabled, label, onChange })` returns a disposer carrying `.update(state)`; the inline `title`/`aria-label` use `label` (e.g. `GLM-5.3 推理等级：High（←/→ 调档位） · v1.9.0`) and the inline title no longer mentions the wheel or `↑↓`; the main slider behaviour is unchanged; the pre-change backup is `client.js.bak-pre-model-crew-api`.
 
@@ -314,30 +328,32 @@ Changes: `window.__dshCodexEffortSlider` exposes `version`, `mount` and `CodexEf
 
 ## Limitations
 
-- **The main conversation still runs on one real model (the chief)**; mixing delegates subtasks to the other ticked models instead of turning the session into a per-request router; subagent sessions do not take part in the mix and `crew_*` is refused.
+- **The main conversation still runs on one real model (the chief)**; mixing delegates subtasks to the other ticked models instead of turning the session into a per-request router; subagent sessions do not take part in the mix and `crew_*` is refused. Adaptive provider routing is a separate, per-variant fallback layer across the same model type and applies to all routed requests (including the chief and the mixed route's inner calls).
 - **The deployment default is rewritten**: selecting 混合模型, like selecting any other model, saves the mixed route as the deployment default; the plugin remembers the last real default only **in-process** (`WeakMap`), so a restart clears it and the original default name is not kept — an empty roster then falls back to the catalog (`deepseek-account` / `deepseek-flash` first). To keep the original default, set the deployment default back to that real model.
 - **Context metadata is borrowed from the default**: the mixed route's context window comes from the deployment default / remembered real default / fallback real model and cannot know the chief per conversation; when mixed models differ widely in context window, compaction thresholds may not match the actual chief. Set the deployment default close to the chief.
 - **Image sizing/metering comes from the default**: `read_image`, office rendering and CUA work under the mixed route and image admission is not limited by the chief (see “Implementation and data”), but `imageRequestTarget`/`imageRequestPricing` still come from the deployment default / remembered real default and only affect image sizing/CUA and token metering, which may not match the actual chief.
-- **History and events**: history records the source as `model-crew/mixed`; cross-provider reasoning replay is stripped/downgraded by DSH; compaction and usage aggregate under the mixed route; one mixed request passes through an inner `llm/stream` layer (listeners may see both the inner and outer event).
+- **History and events**: history records the source as `model-crew/mixed`; cross-provider reasoning replay is stripped/downgraded by DSH; compaction and usage aggregate under the mixed route; one mixed request passes through an inner `llm/stream` layer (listeners may see both the inner and outer event). For adaptive routing, a failed attempt before any output is invisible to the caller; the failed provider's usage/error chunk is dropped and only the successful attempt's chunks are yielded. The `llm/stream` waterfall still sees the forward to the fallback provider with the routed-options marker (`Symbol.for('dsh-model-crew.routed')`), so listeners can tell the outer request from the internal retry.
 - **Group order**: the 「混合模型」 provider group currently sits last because of adapter registration order (DSH core only pins DeepSeek account/official first); saving other provider settings triggers a route rebuild that may change that order; the in-menu selection section is always last (`order: 100`).
-- **Non-chat hiding is a heuristic**: it uses the id regex `embedding|rerank|moderation|whisper|tts|transcri`; a chat model whose id contains those words is hidden from the selectable list too, and a non-chat model that does not match may still show; Host configuration is not changed. Ticked models that are hidden or no longer in the catalog appear under the 「已不在当前目录」 group and can be removed with a whole-row click (never stuck ticked); orphan rows have no slider and cannot change effort — remove them, or re-tick them if the model returns to the catalog.
+- **Non-chat hiding is a heuristic**: it uses the id regex `embedding|rerank|moderation|whisper|tts|transcri`; a chat model whose id contains those words is hidden from the selectable list too, and a non-chat model that does not match may still show; Host configuration is not changed. Ticked models that are hidden or no longer in the catalog appear under the 「已不在当前目录」 group and can be removed with a whole-row click (never stuck ticked); orphan rows have no slider and cannot change effort — remove them, or re-tick them if the model returns to the catalog. The routing Settings page, the picker and the roster panel all apply the same hidden-model list; the router itself works from the live provider catalogs, so a provider hidden only in the browser can still be appended by the host as a last-resort fallback when it offers the variant.
 - **The capability table is a heuristic**: the 12-dimension scores/strengths are compiled from public benchmarks (Nov–Dec 2026); unlisted models get a neutral 3. It only informs delegation hints in `crew_list`/the prompt and **never affects chief selection** (the chief comes from the priority table alone).
 - **Subagent dependency**: the profile must be able to start in-process `spawn` subagents (`crew_ask`/`crew_spawn` use the `spawn` backend through `ctx.subagents.startActivation`); when that backend is unavailable those two tools error while ticking, sliders and saving still work. Balances need the account service or the `dsh-account-balance-rows` relay.
-- **UI languages and naming**: zh/en only, with the two dictionaries aligned on 32 keys; the Host display names for the provider group and the selectable row are both 「混合模型」, Chinese in every UI language (no localisation hook), and the trigger also shows 「混合模型」; the panel title follows the UI language (「混合模型」 / “Model crew”); in the client dictionary both `mixLabel` and `mixRouteName` are “Model crew” in English (used in the inline slider's synthetic catalog state); tool results, errors and the prompt section are Chinese, and tool descriptions are English.
+- **UI languages and naming**: zh/en only, with the two dictionaries aligned on 41 keys (32 crew keys + 9 routing settings keys); the Host display names for the provider group and the selectable row are both 「混合模型」, Chinese in every UI language (no localisation hook), and the trigger also shows 「混合模型」; the panel title follows the UI language (「混合模型」 / “Model crew”); in the client dictionary both `mixLabel` and `mixRouteName` are “Model crew” in English (used in the inline slider's synthetic catalog state); tool results, errors and the prompt section are Chinese, and tool descriptions are English. The new Settings → Model routing page is labelled through the same dictionaries (`routingTitle` etc., zh 「模型路由」 / en “Model routing”).
 - **Field normalisation**: unknown/extra fields are normalised away; clearing a conversation's last model removes its entry; no sessionId means no write.
 - `index.js.broken` and `index.js.mojibake` are old-version archives only, kept in `backup/`, not packaged and not loaded.
 
 ## Tests and backups
 
-The offline suite needs no running Host and has five files: the four required suites (`host` 259 checks + `client` 90 + `integration` 12 + `codex-api` 16) plus an optional `family-picker` compatibility suite (7 checks), **384** total. `codex-api` skips when the codex slider is not installed (both copies missing → PASS with 0 checks; one copy missing → codex-api itself fails); `family-picker` skips when `dsh-model-family-picker` is not installed. `node test/run-all.mjs` reports: 5 files / 5 passed / 0 failed, 384 checks / 0 failures, `RESULT: PASS`:
+The offline suite needs no running Host and has seven files: the four required suites (`host` 259 checks + `client` 98 + `integration` 12 + `codex-api` 16) plus three optional suites (`family-picker` compatibility 8 checks, `family-picker-runtime` 10 checks, `routing` 26 checks), **429** total. `codex-api` skips when the codex slider is not installed (both copies missing → PASS with 0 checks; one copy missing → codex-api itself fails); `family-picker` and `family-picker-runtime` skip when `dsh-model-family-picker` is not installed. `node test/run-all.mjs` reports: 7 files / 7 passed / 0 failed, 429 checks / 0 failures, `RESULT: PASS`:
 
 | File | Coverage | Checks |
 |---|---|---|
 | `test/host.test.mjs` | tool registration/arguments/Chinese messages, naming fallback to 混合模型, chief and priority, empty roster and default fallback, adapter metadata (`context`/`inputModalities`) and image/retry delegation, `stream` routing and effort degradation, `assertRoute`, cancellation and release, late `ctx.inject`, startup self-check (including the pseudo-default warm-up), prompt section | 259 |
-| `test/client.test.mjs` | bundle/slot/inject registration, static regressions (menu stays open, old code gone, only rows/orphans/retry install onClick), 32-key i18n alignment, sessions/search/priority/balance/inlineMixState/orphanModels/familyViewOf/filterFamilies pure helpers, write-queue merging/conflict retry/lifecycle, catalog and balance caches (TTL/single-flight/empty retry/accountFace), component rendering (whole-row tick/slider/chief badge/`/` search shortcut/orphan group/three retry `menuitem`s/fallback select/synced family view with per-row balances) | 90 |
+| `test/client.test.mjs` | bundle/slot/inject registration, static regressions (menu stays open, old code gone, only rows/orphans/retry install onClick inside the panel), 41-key i18n alignment, sessions/search/priority/balance/inlineMixState/orphanModels/familyViewOf/filterFamilies pure helpers, write-queue merging/conflict retry/lifecycle, catalog and balance caches (TTL/single-flight/empty retry/accountFace), component rendering (whole-row tick/slider/chief badge/`/` search shortcut/orphan group/three retry `menuitem`s/fallback select/synced family view with per-row balances), routing naming/variantRows/effectiveOrder/normalizeRoutes/writeRouting/filterHiddenGroups/bridge publication | 98 |
 | `test/integration.test.mjs` | both priority-table copies and chief agreement, naming fallback to 混合模型 and `inputModalities`, panel write → Host read/tool routing, chief change after unticking/clearing, fixable errors point at the 模型下拉 → 混合模型 hint, multi-session isolation, Chinese copy | 12 |
 | `test/codex-api.test.mjs` | static checks for the codex slider patch (see above; skipped when not installed) | 16 |
-| `test/family-picker.test.mjs` | optional: `dsh-model-family-picker` compatibility contract (child-slot declaration/render, 混合模型 family at the bottom and clean label, switch rows in the focus walk, `orderGroups` ordering API, dual-slot registration and synced family view by this plugin; skipped when not installed) | 7 |
+| `test/family-picker.test.mjs` | optional: `dsh-model-family-picker` compatibility contract (child-slot declaration/render, 混合模型 family at the bottom and clean label, switch rows in the focus walk, `orderGroups` ordering API + collapse helpers, dual-slot registration and synced family view by this plugin; skipped when not installed) | 8 |
+| `test/family-picker-runtime.test.mjs` | optional: loads the installed picker bundle and checks naming parity with the host router, variant collapse on/off, provider-order selection, variant-aware current-selection matching, model-type-only trigger label, hidden-model filtering through `orderGroups`, and the untouched 混合模型 family; skipped when not installed | 10 |
+| `test/routing.test.mjs` | host routing: variant naming, failover policy (codes/statuses/messages, non-failover set), provider health cooldowns and reset parsing, live catalog projection (TTL, single-flight, failures, pseudo/non-chat exclusion), ordered candidates and default order, streaming fallback before/after output, abort/content-refusal, effort mapping, replay-state stripping on fallback, `describeVariants`, volatile Config fields, and `apply` installing the waterfall/listeners | 26 |
 
 `run-all.mjs` discovers `test/*.test.mjs` (the four required suites must be present; extra `*.test.mjs` files also run), anchors discovery to its own directory (any cwd works), and injects `ELECTRON_RUN_AS_NODE=1` into each child; it prints `RESULT: PASS` and exits 0 only when `failed === 0 && problems.length === 0` — a non-zero suite, exit 0 with `failures > 0` or no `checks: N failures: N` summary, a missing required suite, or any problem is a FAIL with exit 1:
 
@@ -352,4 +368,4 @@ $env:ELECTRON_RUN_AS_NODE = '1'
 
 `npm test` is equivalent to `node test/run-all.mjs` (`scripts.test` in `package.json`) and works directly with a normal Node install. `host.test.mjs` needs `@deepseek-ai/schemastery` to resolve; `node_modules/@deepseek-ai/schemastery` here links to the copy already in this profile (a fresh environment just runs `pnpm i`).
 
-`backup/` holds old-version archives (`index.js.broken`, `index.js.mojibake`) and is not packaged or tested; `package.json` `files` lists runtime files only (`index.js`, `client.js`, `cordis.patch.yml`, `locale/*.json`, `icon.svg`, `README.md`) and excludes `backup/` and `test/`.
+`backup/` holds old-version archives (`index.js.broken`, `index.js.mojibake`) and is not packaged or tested; `package.json` `files` lists runtime files only (`index.js`, `routing.js`, `client.js`, `cordis.patch.yml`, `locale/*.json`, `icon.svg`, `README.md`) and excludes `backup/` and `test/`.

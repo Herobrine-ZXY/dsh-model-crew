@@ -141,6 +141,7 @@ const plugin = registration.factory(specifier => {
 
 const internals = plugin.internals
 const host = await import('../index.js')
+const routing = await import('../routing.js')
 
 // ---------------------------------------------------------------------------
 // Helpers shared by the pure-function sections.
@@ -262,18 +263,24 @@ check('apply registers the dictionaries, the inline slot and the family-picker c
   assert.equal(applyFixture.record.locale.length, 1)
   assert.equal(applyFixture.record.locale[0].namespace, 'settings.modelCrew')
   assert.deepEqual(applyFixture.record.formGets, ['model-crew'])
-  assert.deepEqual(applyFixture.record.injected, ['conversation.input.model.options', 'dsh-model-family-picker.options'])
-  assert.equal(applyFixture.record.registered.length, 2)
-  const expectedSlots = ['conversation.input.model.options', 'dsh-model-family-picker.options']
+  assert.deepEqual(applyFixture.record.injected, ['conversation.input.model.options', 'dsh-model-family-picker.options', 'settings.section'])
+  assert.equal(applyFixture.record.registered.length, 3)
+  const expectedSlots = ['conversation.input.model.options', 'dsh-model-family-picker.options', 'settings.section']
   applyFixture.record.registered.forEach(({ entry, component }, index) => {
     assert.equal(entry.name, expectedSlots[index])
-    assert.equal(entry.id, 'model-crew')
-    assert.equal(entry.order, 100)
     assert.equal(typeof entry.inject, 'function')
     assert.equal(typeof component, 'function')
     const face = entry.inject()
     assert.equal(typeof face.t, 'function')
     assert.equal(typeof face.accountFace, 'function')
+    if (index < 2) {
+      assert.equal(entry.id, 'model-crew')
+      assert.equal(entry.order, 100)
+    } else {
+      assert.equal(entry.id, 'model-crew-routing')
+      assert.equal(entry.order, 36)
+      assert.equal(typeof entry.label, 'function')
+    }
   })
 })
 
@@ -425,10 +432,13 @@ check('static: required mount point / switch / a11y / cache contracts are presen
 })
 
 check('static: only row ticks, orphan removal and the retry button install onClick; no search/group/root click', () => {
-  const clickSites = [...CODE.matchAll(/onClick:/g)].length
+  // The routing settings page contributes its own onClick handlers; strip that
+  // component before counting the model-menu panel's click sites.
+  const panelOnly = CODE.replace(/function RoutingSettingsPage[\s\S]*?function mixedRouteSelected/, '')
+  const clickSites = [...panelOnly.matchAll(/onClick:/g)].length
   assert.equal(clickSites, 3, `expected 3 onClick sites (row toggle + orphan removal + catalog retry), found ${clickSites}`)
-  assert.ok(!/h\('div',\s*\{\s*className:\s*'mcGroup'[^}]*onClick/.test(CODE))
-  assert.ok(!/h\('input',\s*\{[\s\S]*?onClick/.test(CODE))
+  assert.ok(!/h\('div',\s*\{\s*className:\s*'mcGroup'[^}]*onClick/.test(panelOnly))
+  assert.ok(!/h\('input',\s*\{[\s\S]*?onClick/.test(panelOnly))
 })
 
 // --- i18n --------------------------------------------------------------------
@@ -1010,6 +1020,7 @@ check('balanceTextOf renders relay balances and rejects non-ok entries', () => {
   assert.equal(internals.balanceTextOf({ status: 'ok', amount: '12.5', currency: 'USD' }), '$12.50')
   assert.equal(internals.balanceTextOf({ status: 'ok', amount: 0, currency: 'USD' }), '$0.00')
   assert.equal(internals.balanceTextOf({ status: 'ok', amount: 1, currency: 'EUR' }), '1.00')
+  assert.equal(internals.balanceTextOf({ status: 'ok', amount: 18.75, currency: 'CNY' }), '¥18.75', 'WorkBuddy credits arrive already converted to CNY')
   assert.equal(internals.balanceTextOf({ status: 'error', amount: 9.53, currency: 'CNY' }), '')
   assert.equal(internals.balanceTextOf({ status: 'ok', amount: 'not-a-number', currency: 'CNY' }), '')
   assert.equal(internals.balanceTextOf({ status: 'ok', currency: 'CNY' }), '')
@@ -3489,6 +3500,143 @@ try {
   if (previousDocument === undefined) delete globalThis.document
   else globalThis.document = previousDocument
 }
+
+// ---------------------------------------------------------------------------
+// Adaptive provider routing: naming, variants, settings writes
+// ---------------------------------------------------------------------------
+
+check('routing naming matches the host router for every model family', () => {
+  for (const [id, name] of [
+    ['deepseek-v4.1-flash', 'DeepSeek V4.1 Flash ×4.34'],
+    ['deepseek-flash', 'DeepSeek V4.1 Flash (1214)'],
+    ['deepseek-v4-pro', 'DeepSeek V4 Pro'],
+    ['gpt-6.3-astra', 'GPT-6.3 Astra'],
+    ['claude-fable-5-2', 'Claude Fable 5.2'],
+    ['gemini-3.1-pro-preview', 'Gemini 3.1 Pro Preview'],
+    ['glm-5.4', 'GLM-5.4'],
+    ['kimi-k3.1-pro-highspeed', 'Kimi K3.1 Pro Highspeed'],
+    ['minimax-m3', 'MiniMax M3'],
+    ['qwen-3.1-flash', 'Qwen 3.1 Flash'],
+    ['grok-4.7', 'Grok 4.7'],
+    ['llama-4-scout', 'llama-4-scout'],
+  ]) {
+    assert.equal(internals.officialModelName(id, name), routing.officialModelName(id, name), `name mismatch for ${id}`)
+    assert.equal(internals.variantKeyOfName(internals.officialModelName(id, name)), routing.variantKeyOfName(routing.officialModelName(id, name)), `key mismatch for ${id}`)
+  }
+})
+
+check('variantRows collapses provider catalogs into model variants and skips pseudo/non-chat rows', () => {
+  const rows = internals.variantRows(CATALOG)
+  const names = rows.map(row => row.name)
+  assert.ok(names.includes('DeepSeek-V4-Pro'))
+  assert.ok(names.includes('Kimi-K3.1-Pro') || names.includes('Kimi K3.1 Pro'), `rows: ${names.join(', ')}`)
+  assert.equal(rows.some(row => row.key === 'mixed'), false, 'the mixed pseudo model is not a variant')
+  assert.equal(rows.some(row => /embedding/i.test(row.name)), false, 'non-chat models are skipped')
+  const flash = rows.find(row => row.key === 'deepseek-flash')
+  assert.equal(flash.providers.length, 1)
+  assert.equal(flash.providers[0].provider, 'deepseek-account')
+  const pro = rows.find(row => row.key === 'deepseek-v4-pro')
+  assert.notEqual(flash.key, pro.key, 'flash and pro are separate variants')
+})
+
+check('variantRows merges the same model type across providers and respects the hidden-model set', () => {
+  const groups = [
+    { id: 'deepseek-account', name: 'DeepSeek', models: [{ id: 'deepseek-flash', name: 'DeepSeek V4.1 Flash (1214)' }] },
+    { id: 'workbuddy', name: 'WorkBuddy', models: [{ id: 'deepseek-v4.1-flash', name: 'DeepSeek V4.1 Flash ×4.34' }] },
+  ]
+  const rows = internals.variantRows(groups)
+  assert.equal(rows.length, 1)
+  assert.equal(rows[0].name, 'DeepSeek-V4.1-Flash')
+  assert.deepEqual(rows[0].providers.map(entry => entry.provider), ['deepseek-account', 'workbuddy'])
+  const hidden = internals.variantRows(groups, new Set(['deepseek-account/deepseek-flash']))
+  assert.deepEqual(hidden[0].providers.map(entry => entry.provider), ['workbuddy'])
+  const allHidden = internals.variantRows(groups, new Set(['deepseek-account/deepseek-flash', 'workbuddy/deepseek-v4.1-flash']))
+  assert.equal(allHidden.length, 0)
+})
+
+check('effectiveOrder applies the arranged order first and keeps the remaining providers as fallback', () => {
+  const row = {
+    key: 'deepseek-v4-1-flash',
+    name: 'DeepSeek-V4.1-Flash',
+    providers: [
+      { provider: 'deepseek-account' },
+      { provider: 'workbuddy' },
+      { provider: 'cephalon' },
+    ],
+  }
+  assert.deepEqual(internals.effectiveOrder(row, []).map(entry => entry.provider), ['deepseek-account', 'workbuddy', 'cephalon'])
+  const routes = [{ variant: 'deepseek-v4-1-flash', name: 'DeepSeek-V4.1-Flash', providers: ['workbuddy', 'deepseek-account'] }]
+  assert.deepEqual(internals.effectiveOrder(row, routes).map(entry => entry.provider), ['workbuddy', 'deepseek-account', 'cephalon'])
+  const stale = [{ variant: 'deepseek-v4-1-flash', name: 'DeepSeek-V4.1-Flash', providers: ['removed-provider', 'cephalon'] }]
+  assert.deepEqual(internals.effectiveOrder(row, stale).map(entry => entry.provider), ['cephalon', 'deepseek-account', 'workbuddy'])
+})
+
+check('normalizeRoutes drops malformed entries, de-duplicates variants/providers and lowercases keys', () => {
+  const routes = internals.normalizeRoutes([
+    null,
+    { variant: ' DeepSeek-V4.1-Flash ', name: 'DeepSeek-V4.1-Flash', providers: ['workbuddy', 'workbuddy', ' deepseek-account ', 7] },
+    { variant: 'deepseek-v4.1-flash', name: 'dup', providers: ['other'] },
+    { variant: '', providers: ['x'] },
+    { variant: 'deepseek-v4-pro', providers: 'nope' },
+  ])
+  assert.deepEqual(routes, [
+    { variant: 'deepseek-v4.1-flash', name: 'DeepSeek-V4.1-Flash', providers: ['workbuddy', 'deepseek-account'] },
+    { variant: 'deepseek-v4-pro', name: '', providers: [] },
+  ])
+})
+
+checkAsync('writeRouting sends one atomic config operation set with the current revision', async () => {
+  const calls = []
+  const form = {
+    getSnapshot: () => ({ status: 'ready', value: { sessions: [], routingEnabled: true, routes: [] }, revision: 7 }),
+    async mutate(ops, revision) {
+      calls.push({ ops, revision })
+      return true
+    },
+  }
+  const accepted = await internals.writeRouting(form, {
+    routingEnabled: false,
+    routes: [{ variant: 'deepseek-v4-1-flash', name: 'DeepSeek-V4.1-Flash', providers: ['workbuddy', 'deepseek-account'] }],
+  })
+  assert.equal(accepted, true)
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0].revision, 7)
+  assert.deepEqual(calls[0].ops, [
+    { op: 'set', path: ['routingEnabled'], value: false },
+    { op: 'set', path: ['routes'], value: [{ variant: 'deepseek-v4-1-flash', name: 'DeepSeek-V4.1-Flash', providers: ['workbuddy', 'deepseek-account'] }] },
+  ])
+  const rejectedForm = {
+    getSnapshot: () => ({ status: 'ready', value: {}, revision: 1 }),
+    async mutate() { return false },
+  }
+  assert.equal(await internals.writeRouting(rejectedForm, { routingEnabled: true }), false)
+})
+
+check('filterHiddenGroups drops hidden models/groups and variantKeyOfRoute resolves versionless ids', () => {
+  const visible = internals.filterHiddenGroups(CATALOG, new Set(['deepseek-account/deepseek-flash', 'cephalon/kimi-k3.1-pro']))
+  assert.deepEqual(idsOf(visible), ['deepseek-account', 'google'])
+  assert.deepEqual(visible[0].models.map(model => model.id), ['deepseek-v4-pro'])
+  const groups = [
+    { id: 'deepseek-account', models: [{ id: 'deepseek-flash', name: 'DeepSeek V4.1 Flash (1214)' }] },
+    { id: 'workbuddy', models: [{ id: 'deepseek-v4.1-flash', name: 'DeepSeek V4.1 Flash ×4.34' }] },
+  ]
+  assert.equal(internals.variantKeyOfRoute(groups, 'deepseek-account', 'deepseek-flash'), 'deepseek-v4-1-flash')
+  assert.equal(internals.variantKeyOfRoute(groups, 'workbuddy', 'deepseek-v4.1-flash'), 'deepseek-v4-1-flash')
+})
+
+check('apply publishes the live routing config bridge read by the family picker', () => {
+  const had = Object.prototype.hasOwnProperty.call(globalThis.window, '__dshModelCrewRoutingConfig')
+  const previous = globalThis.window.__dshModelCrewRoutingConfig
+  try {
+    plugin.apply(applyFixture.ctx)
+    assert.equal(typeof globalThis.window.__dshModelCrewRoutingConfig, 'function')
+    const snapshot = globalThis.window.__dshModelCrewRoutingConfig()
+    assert.deepEqual(snapshot, applyFixture.form.getSnapshot())
+  } finally {
+    if (had) globalThis.window.__dshModelCrewRoutingConfig = previous
+    else delete globalThis.window.__dshModelCrewRoutingConfig
+  }
+})
 
 // ---------------------------------------------------------------------------
 // Summary
