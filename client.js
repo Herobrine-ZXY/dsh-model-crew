@@ -3334,9 +3334,18 @@ window.__ModuleLoader__.load({
         // renders or a routing change is announced.
         try {
           if (typeof window !== 'undefined' && window !== null) {
-            window.__dshModelCrewRoutingConfig = () => {
+            const bridge = () => {
               try { return form.getSnapshot() } catch { return undefined }
             }
+            window.__dshModelCrewRoutingConfig = bridge
+            if (typeof ctx.effect === 'function') {
+              ctx.effect(() => () => {
+                if (window.__dshModelCrewRoutingConfig === bridge) {
+                  try { delete window.__dshModelCrewRoutingConfig } catch { /* already gone */ }
+                }
+              }, 'model-crew: routing bridge')
+            }
+            announceRoutingChanged()
           }
         } catch {
           // A global bridge is best-effort.
