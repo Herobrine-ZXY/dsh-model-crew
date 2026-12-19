@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Model crew",
-    "description": "Tap the big “Let two models help” button next to the message box and two models will be picked and turned on for you. You can also open the model menu to change models, or tap “Clear all” to start again."
+    "description": "Choose Model crew in the model menu, then tap the models that should take part. Tap “Clear all” twice to start again. The roster is saved per conversation, and each model has its own reasoning level."
   }
 }

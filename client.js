@@ -164,19 +164,7 @@ window.__ModuleLoader__.load({
       rowStateOn: 'Added',
       routingSimple: 'You usually do not need to change this.',
       routingAdvanced: 'Advanced: choose which account is used first',
-      entryHint: 'Want several models to help? Tap the big "Let two models help" button next to the message box. If you do not see it, tap "Model" above → "混合模型".',
-      quickStart: 'Let two models help',
-      quickStartAria: 'Turn on two-model help for this chat',
-      quickStartBusy: 'Turning on…',
-      quickStartFill: 'Pick the models',
-      quickStartFilling: 'Picking models…',
-      quickStartDone: 'Two models are helping',
-      quickStartError: 'Could not turn it on. Please try again.',
-      quickStartNoModel: 'No models are ready yet.',
-      quickStartNoSelection: 'This chat cannot change its model right now.',
-      quickStartBusyStream: 'A reply is still running. Wait for it to finish, then tap again.',
-      quickStartNeedTwo: 'At least two models must be available.',
-      quickStartOnHint: 'To change models, open the model menu above.',
+      entryHint: 'Want several models to help? Tap "Model" above, choose "混合模型", then come back and tap "Pick for me".',
     }
 
     const zh = {
@@ -238,19 +226,7 @@ window.__ModuleLoader__.load({
       rowStateOn: '已加入',
       routingSimple: '一般不用改。',
       routingAdvanced: '高级：改先用哪个账号',
-      entryHint: '想让几个模型一起帮忙？点输入框旁边的大按钮「让两个模型一起帮忙」。如果没看到，就点上面的「模型」→「混合模型」。',
-      quickStart: '让两个模型一起帮忙',
-      quickStartAria: '为这场对话开启两个模型一起帮忙',
-      quickStartBusy: '正在开启…',
-      quickStartFill: '一键选好模型',
-      quickStartFilling: '正在选模型…',
-      quickStartDone: '已开启：两个模型一起帮忙',
-      quickStartError: '没有开启成功，请再试一次。',
-      quickStartNoModel: '还没有可以选的模型。',
-      quickStartNoSelection: '这场对话现在不能换模型。',
-      quickStartBusyStream: '现在正在回答。等回答完，再点一次。',
-      quickStartNeedTwo: '至少要两个可用的模型。',
-      quickStartOnHint: '想换模型，请打开上面的「模型」菜单。',
+      entryHint: '想让几个模型一起帮忙？点上面的「模型」，选「混合模型」，再回来点「一键帮我选好」。',
     }
 
     /** Provider id → readable group title; `deepseek-account` reads as "DeepSeek". */
@@ -383,21 +359,6 @@ window.__ModuleLoader__.load({
       '.mcBtn:focus-visible{outline:var(--dsw-focus-ring-width,2px) solid ',
       'var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:1px}',
       '@media (hover:hover){.mcBtn:hover{background:var(--dsw-alias-interactive-bg-hover)}}',
-      '.mcQuickStartWrap{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0;max-width:100%}',
-      '.mcQuickStart{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;',
-      'min-height:36px;margin:0;padding:0 14px;border:0;border-radius:999px;cursor:pointer;',
-      'background:var(--dsw-alias-state-business-primary);color:var(--dsw-alias-label-primary-foreground);',
-      'font:inherit;font-size:13px;line-height:18px;font-weight:600;white-space:nowrap}',
-      '.mcQuickStart:focus-visible{outline:var(--dsw-focus-ring-width,2px) solid ',
-      'var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:2px}',
-      '.mcQuickStart:disabled{opacity:.6;cursor:default}',
-      '@media (hover:hover){.mcQuickStart:not(:disabled):hover{filter:brightness(1.05)}}',
-      '.mcQuickStartOn{display:inline-flex;align-items:center;gap:6px;font-size:13px;line-height:18px;',
-      'font-weight:600;color:var(--dsw-alias-state-business-primary);white-space:nowrap}',
-      '.mcQuickStartError{font-size:12px;line-height:18px;color:var(--dsw-alias-state-error-primary);',
-      'flex-basis:100%;max-width:100%;overflow-wrap:anywhere}',
-      '.mcQuickStartNote{font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary);',
-      'flex-basis:100%;max-width:100%;overflow-wrap:anywhere}',
       // ---- Adaptive provider routing settings page ----
       '.mrPage{display:flex;flex-direction:column;gap:12px;padding:4px 2px;min-width:0}',
       '.mrIntro{margin:0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}',
@@ -3558,198 +3519,6 @@ window.__ModuleLoader__.load({
               : h('span', null, t('mixFailedRetry'))))
     }
 
-    /**
-     * Composer quick-start button: one click fills a missing or short roster
-     * with the two recommended models and switches this conversation to the
-     * mixed route. Shows a plain "on" status once both parts are in place.
-     */
-    function QuickStartButton(props) {
-      const { t, form, remote, sessionId, getModelDirectories } = props
-      const validSession = typeof sessionId === 'string' && sessionId.trim() !== ''
-      const snapshot = useFormSnapshot(form)
-      const addressedChild = typeof props.useSession === 'function'
-        ? props.useSession(session => session !== null && session !== undefined
-          && session.subagent !== null && session.subagent !== undefined)
-        : false
-      const listedChild = typeof props.useSessions === 'function'
-        ? props.useSessions(state => {
-          const entry = state !== null && state !== undefined && state.byId !== undefined
-            ? state.byId[sessionId]
-            : undefined
-          return entry !== null && entry !== undefined && entry.origin === 'subagent'
-        })
-        : false
-      const selection = typeof props.useProjection === 'function' ? props.useProjection('modelSelection') : undefined
-      const isChild = addressedChild === true || listedChild === true
-      const [busy, setBusy] = React.useState(false)
-      const [error, setError] = React.useState('')
-      const [errorDetail, setErrorDetail] = React.useState('')
-      const writerRef = React.useRef(null)
-      if (writerRef.current === null) writerRef.current = createMixWriter({ form })
-      const writer = writerRef.current
-      const writerState = React.useSyncExternalStore(writer.subscribe, writer.getSnapshot)
-      const catalogStore = catalogStoreFor(remote)
-      const catalog = React.useSyncExternalStore(catalogStore.subscribe, catalogStore.getSnapshot)
-      const hiddenSet = useHiddenModels()
-      const mixed = mixedRouteSelected(selection)
-      const lock = snapshot.status !== 'ready' || snapshot.writable !== true
-      const lockReason = snapshot.status === 'unavailable'
-        ? t('mixUnavailable')
-        : snapshot.status === 'loading'
-          ? t('mixLoading')
-          : lock ? t('mixReadOnly') : ''
-      const sessions = writerState.desired !== null ? writerState.desired : entriesOf(snapshot)
-      const mix = mixOfEntries(sessions, sessionId)
-      const groups = filterHiddenGroups(catalog.groups, hiddenSet)
-      const usableCount = catalog.status === 'ready'
-        ? mix.length - orphanModels(mix, groups).length
-        : mix.length
-      const on = mixed && usableCount >= 2
-
-      React.useEffect(() => {
-        writer.sync()
-      }, [writer, snapshot])
-      React.useEffect(() => {
-        writer.attach()
-        return () => { void writer.detach() }
-      }, [writer])
-      React.useEffect(() => {
-        if (!validSession || isChild) return undefined
-        return catalogStore.activate()
-      }, [validSession, isChild, catalogStore])
-      React.useEffect(() => {
-        setBusy(false)
-        setError('')
-        setErrorDetail('')
-      }, [sessionId])
-      React.useEffect(() => {
-        if (mixed) {
-          setError('')
-          setErrorDetail('')
-        }
-      }, [mixed])
-
-      if (!validSession || isChild) return null
-
-      const start = async () => {
-        if (busy || lock) return
-        setBusy(true)
-        setError('')
-        setErrorDetail('')
-        try {
-          const scope = typeof getModelDirectories === 'function' ? getModelDirectories() : undefined
-          const directory = scope !== null && scope !== undefined && typeof scope.directoryFor === 'function'
-            ? scope.directoryFor(sessionId)
-            : undefined
-          if (directory === undefined || directory === null || typeof directory.select !== 'function') {
-            const failure = new Error(t('quickStartNoSelection'))
-            failure.visible = true
-            throw failure
-          }
-          const before = catalogStore.getSnapshot()
-          if (before.status === 'error') await catalogStore.retry()
-          else await catalogStore.ensure()
-          const cat = catalogStore.getSnapshot()
-          const freshGroups = filterHiddenGroups(cat.groups, hiddenSet)
-          if (cat.status === 'error' && freshGroups.length === 0) {
-            const failure = new Error(t('catalogError'))
-            failure.visible = true
-            throw failure
-          }
-          const liveSessions = writer.getState().desired !== null ? writer.getState().desired : entriesOf(form.getSnapshot())
-          const liveMix = mixOfEntries(liveSessions, sessionId)
-          const liveUsable = liveMix.length - orphanModels(liveMix, freshGroups).length
-          if (liveUsable < 2) {
-            const candidates = recommendedModels(freshGroups, 8)
-            const nextMix = [...liveMix]
-            const seenRoutes = new Set(nextMix.map(item => routeKey(item.provider, item.model)))
-            const seenVariants = new Set()
-            for (const item of nextMix) {
-              if (orphanModels([item], freshGroups).length > 0) continue
-              const variant = variantKeyOfRoute(freshGroups, item.provider, item.model)
-              if (variant !== '') seenVariants.add(variant)
-            }
-            let usable = liveUsable
-            for (const pick of candidates) {
-              if (usable >= 2) break
-              const pickRoute = routeKey(pick.provider, pick.model)
-              if (seenRoutes.has(pickRoute)) continue
-              const variant = variantKeyOfRoute(freshGroups, pick.provider, pick.model)
-              if (variant !== '' && seenVariants.has(variant)) continue
-              nextMix.push(pick)
-              seenRoutes.add(pickRoute)
-              if (variant !== '') seenVariants.add(variant)
-              usable += 1
-            }
-            if (usable < 2) {
-              const failure = new Error(t('quickStartNeedTwo'))
-              failure.visible = true
-              throw failure
-            }
-            if (nextMix.length !== liveMix.length) {
-              writer.dispatch(entries => withSessionModels(entries, sessionId, nextMix))
-              await writer.whenIdle()
-              const writeError = writer.getState().error
-              if (writeError !== null && writeError !== undefined) {
-                const failure = new Error(t('mixFailedRetry'))
-                failure.visible = true
-                throw failure
-              }
-            }
-          }
-          const current = directory.store !== undefined && directory.store !== null
-            && typeof directory.store.getSnapshot === 'function'
-            ? directory.store.getSnapshot().current
-            : undefined
-          const alreadyMixed = current !== null && current !== undefined
-            && current.provider === MIXED_PROVIDER && current.model === MIXED_MODEL
-          if (!alreadyMixed) {
-            const result = await directory.select({ provider: MIXED_PROVIDER, model: MIXED_MODEL })
-            if (result !== undefined && result !== null && result.ok === false) {
-              const detail = result.error !== null && result.error !== undefined && typeof result.error.message === 'string'
-                ? result.error.message
-                : ''
-              const code = result.error !== null && result.error !== undefined && typeof result.error.code === 'string'
-                ? result.error.code
-                : ''
-              const held = code.includes('writer-held') || detail.includes('writer-held')
-              const failure = new Error(held ? t('quickStartBusyStream') : (detail !== '' ? detail : t('quickStartError')))
-              failure.visible = held || detail === ''
-              throw failure
-            }
-          }
-        } catch (failure) {
-          const detail = messageOf(failure)
-          setError(failure !== null && failure !== undefined && failure.visible === true
-            ? (detail !== '' ? detail : t('quickStartError'))
-            : t('quickStartError'))
-          setErrorDetail(detail)
-        } finally {
-          setBusy(false)
-        }
-      }
-
-      const label = busy
-        ? (mixed ? t('quickStartFilling') : t('quickStartBusy'))
-        : (mixed ? t('quickStartFill') : t('quickStart'))
-      const detailTitle = errorDetail !== '' ? errorDetail : undefined
-
-      return h('div', { className: 'mcQuickStartWrap' },
-        h('style', null, CSS),
-        on
-          ? h('span', { className: 'mcQuickStartOn', role: 'status', title: t('quickStartOnHint') }, t('quickStartDone'))
-          : h('button', {
-            type: 'button',
-            className: 'mcQuickStart',
-            disabled: busy || lock,
-            'aria-busy': busy ? 'true' : undefined,
-            title: t('quickStartAria'),
-            onClick: () => { void start() },
-          }, label),
-        lock && lockReason !== '' ? h('span', { className: 'mcQuickStartNote', role: 'status' }, lockReason) : null,
-        error === '' ? null : h('span', { className: 'mcQuickStartError', role: 'alert', title: detailTitle }, error))
-    }
-
     // ---------------------------------------------------------------------------
     // Plugin registration
     // ---------------------------------------------------------------------------
@@ -3798,7 +3567,6 @@ window.__ModuleLoader__.load({
         groupBalanceText,
         InlineEffortHost,
         EffortSelect,
-        QuickStartButton,
         officialModelName,
         variantKeyOfName,
         describeVariant,
@@ -3838,17 +3606,6 @@ window.__ModuleLoader__.load({
           }
         }
 
-        // Same lazy pattern for the session model-selection service: the quick
-        // start button only needs it when clicked, and a profile without the
-        // model picker must still load the rest of this plugin.
-        const getModelDirectories = () => {
-          try {
-            return typeof ctx.get === 'function' ? ctx.get('modelDirectories') : undefined
-          } catch {
-            return undefined
-          }
-        }
-
         const registerPanel = name => {
           try {
             ctx.slots.inject(name, () => ctx.slots.register({
@@ -3878,26 +3635,6 @@ window.__ModuleLoader__.load({
         // and we register the same panel there. Without this the mixed-model
         // roster/sliders vanish while the family picker is active.
         registerPanel('dsh-model-family-picker.options')
-
-        // One-click start next to the composer: fill the roster and switch the
-        // current conversation to the mixed route without opening the model menu.
-        try {
-          ctx.slots.inject('conversation.input.right', () => ctx.slots.register({
-            name: 'conversation.input.right',
-            id: 'model-crew-quick-start',
-            order: 60,
-            label: () => t('quickStart'),
-            inject: () => ({
-              t,
-              form,
-              remote: ctx.remote,
-              locale: ctx.locale,
-              getModelDirectories,
-            }),
-          }, QuickStartButton))
-        } catch {
-          // No composer input-right slot in this composition.
-        }
 
         // Adaptive routing settings page: arrange provider order per model
         // variant in Settings → Model routing.

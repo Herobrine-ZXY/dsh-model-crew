@@ -4,24 +4,6 @@
 
 > 运行时验证版本：DSH NEXT 2.0.26-next / DSH 0.2.3-alpha.4。本插件不写 `engines.dsh` 门禁（避免旧 0.2.x 被拒）。
 
-## 最省心的用法
-
-1. 在输入框旁边点大按钮「**让两个模型一起帮忙**」，点一次就好。它会自动选好两个模型，并把这场对话切换成多模型一起回答，不用进模型菜单。开启后按钮会变成「**已开启：两个模型一起帮忙**」。
-2. 如果已经开了但还没选模型，按钮会变成「**一键选好模型**」，再点一下就行。
-3. 直接发消息就行。想换模型，再进模型菜单点一下模型加入或移出；想重新开始，点两次「**全部清空**」。
-
-不用管「想得多仔细」滑条，也不用自己去配「模型路由」。面板里的字和按钮都加大了，现在谁在回答会写在一眼能看到的地方。如果还没选「混合模型」，模型菜单最下面会有一行提示：先点输入框旁边的大按钮；没看到按钮时再点上面的「模型」→「混合模型」。
-
-### 输入框旁边的一键开启
-
-`conversation.input.right` 槽位（`order: 60`，id `model-crew-quick-start`）提供「让两个模型一起帮忙」按钮。点击时：
-
-1. 如果当前名单里**能用**的模型少于 2 个，就把推荐模型补进去，直到有 2 个能用；已有的模型不删（与模型菜单里的「一键帮我选好」同一套推荐逻辑）；
-2. 等名单写完，再通过客户端 `modelDirectories` 服务把当前会话切到 `model-crew/mixed`；
-3. 两个都完成后显示「已开启：两个模型一起帮忙」；失败时显示「没有开启成功，请再试一次」，详细原因放在提示文字里。正在回答时会提示「现在正在回答。等回答完，再点一次」。
-
-这个按钮只在普通会话显示；子代理会话不显示。按钮自己会挂载样式，不需要先打开模型菜单。设置正在加载或只读时按钮会禁用并显示原因，不会误写。`modelDirectories` 通过可选的 `ctx.get` 懒解析，不存在时按钮仍会显示，但点击后会提示「这场对话现在不能换模型」，不会影响插件其它部分。
-
 ## 怎么用
 
 1. 打开输入框的**模型下拉**，在「**混合模型**」分组里选同名的「**混合模型**」这一行（路由 `model-crew/mixed`）——provider 分组与可选行同名，选中后输入框 trigger 也显示「**混合模型**」。当前会话的每次请求由名单里的**主回答模型**执行（名单为空时按下面的回退规则）。
@@ -185,12 +167,12 @@
 
 ## 测试与备份
 
-离线套件不依赖运行中的 Host，共七个文件：四个必需套件（`host` 259 项 + `client` 103 项 + `integration` 12 项 + `codex-api` 16 项）加可选的 `family-picker` 8 项、`family-picker-runtime` 10 项、`routing` 36 项，合计 **444** 项。`codex-api` 在本机未安装 codex 滑条时 skip（两副本都缺→PASS、计 0 checks；只缺一份→codex-api 自身失败）；`family-picker` 在本机未安装 `dsh-model-family-picker` 时 skip。`node test/run-all.mjs` 实测：7 files / 7 passed / 0 failed，444 checks / 0 failures，`RESULT: PASS`：
+离线套件不依赖运行中的 Host，共七个文件：四个必需套件（`host` 259 项 + `client` 101 项 + `integration` 12 项 + `codex-api` 16 项）加可选的 `family-picker` 8 项、`family-picker-runtime` 10 项、`routing` 36 项，合计 **442** 项。`codex-api` 在本机未安装 codex 滑条时 skip（两副本都缺→PASS、计 0 checks；只缺一份→codex-api 自身失败）；`family-picker` 在本机未安装 `dsh-model-family-picker` 时 skip。`node test/run-all.mjs` 实测：7 files / 7 passed / 0 failed，442 checks / 0 failures，`RESULT: PASS`：
 
 | 文件 | 覆盖 | checks |
 |---|---|---|
 | `test/host.test.mjs` | 工具注册/参数/中文消息、命名回退（混合模型）、主回答模型与优先级、空名单与默认回退、adapter 元数据（`context`/`inputModalities`）与图片/重试委托、`stream` 路由与 effort 降级、`assertRoute`、取消与释放、`ctx.inject` 晚到、启动自检（含 pseudo 默认预热）、prompt section | 259 |
-| `test/client.test.mjs` | bundle/slot/inject 注册、静态回归（不关菜单、旧代码移除、onClick 仅限预期控件）、i18n 对齐、sessions/搜索/优先级/余额/inlineMixState/orphanModels/familyViewOf/filterFamilies 纯函数、写入队列合并/冲突重试/生命周期、目录与余额缓存（TTL/单飞/空结果重试/accountFace）、组件渲染（整行勾选/滑条/主回答徽标/`/` 搜索快捷键/孤儿组/三种重试 `menuitem`/回退 select/同步家族视图与逐行余额/一键选好与两次清空/输入框旁一键开启与只读保护） | 103 |
+| `test/client.test.mjs` | bundle/slot/inject 注册、静态回归（不关菜单、旧代码移除、onClick 仅限预期控件）、i18n 对齐、sessions/搜索/优先级/余额/inlineMixState/orphanModels/familyViewOf/filterFamilies 纯函数、写入队列合并/冲突重试/生命周期、目录与余额缓存（TTL/单飞/空结果重试/accountFace）、组件渲染（整行勾选/滑条/主回答徽标/`/` 搜索快捷键/孤儿组/三种重试 `menuitem`/回退 select/同步家族视图与逐行余额/一键选好与两次清空） | 101 |
 | `test/integration.test.mjs` | priority 表两份同步与主回答模型一致、命名回退（混合模型）与 `inputModalities`、面板写入 → Host 读取/工具路由、取消/清空名单后主回答模型变化、错误提示指向「模型下拉 → 混合模型」、多会话隔离、中文文案 | 12 |
 | `test/codex-api.test.mjs` | codex 滑条补丁静态校验（见上节；未安装时 skip） | 16 |
 | `test/family-picker.test.mjs` | 可选：`dsh-model-family-picker` 兼容契约（子槽位声明/渲染、混合模型家族置底与「混合模型」标签、焦点包含 switch 行、排序 API `orderGroups`、本插件双槽位注册与同步家族视图；未安装时 skip） | 8 |
@@ -219,14 +201,6 @@ $env:ELECTRON_RUN_AS_NODE = '1'
 Use a set of added models **inside one conversation**: you tick the participants and their reasoning levels, the **chief** (the highest-priority ticked model) runs every request of this conversation, and hands suitable subtasks to the other models in the roster. The main conversation still runs on a single real model — mixing delegates work, it is not a per-request router.
 
 > Verified on DSH NEXT 2.0.26-next / DSH 0.2.3-alpha.4. This plugin declares no `engines.dsh` gate (so older 0.2.x is not rejected).
-
-## Easiest way to use it
-
-1. Tap the big **Let two models help** button next to the message box. One tap picks two models and switches this chat to the mixed route; you do not need to open the model menu. Once on, the button reads **Two models are helping**.
-2. If the mix is already on but has no models, the button reads **Pick the models**; tap it once.
-3. Send your message. To change models, open the model menu and tap a model to add or remove it. Tap **Clear all** twice to start over.
-
-You do not need to change the “How hard to think” sliders or the model routing settings. The panel uses larger text and buttons, and shows who is answering at the top.
 
 ## How to use
 
@@ -375,12 +349,12 @@ Changes: `window.__dshCodexEffortSlider` exposes `version`, `mount` and `CodexEf
 
 ## Tests and backups
 
-The offline suite needs no running Host and has seven files: the four required suites (`host` 259 checks + `client` 103 + `integration` 12 + `codex-api` 16) plus three optional suites (`family-picker` compatibility 8 checks, `family-picker-runtime` 10 checks, `routing` 36 checks), **444** total. `codex-api` skips when the codex slider is not installed (both copies missing → PASS with 0 checks; one copy missing → codex-api itself fails); `family-picker` and `family-picker-runtime` skip when `dsh-model-family-picker` is not installed. `node test/run-all.mjs` reports: 7 files / 7 passed / 0 failed, 444 checks / 0 failures, `RESULT: PASS`:
+The offline suite needs no running Host and has seven files: the four required suites (`host` 259 checks + `client` 101 + `integration` 12 + `codex-api` 16) plus three optional suites (`family-picker` compatibility 8 checks, `family-picker-runtime` 10 checks, `routing` 36 checks), **442** total. `codex-api` skips when the codex slider is not installed (both copies missing → PASS with 0 checks; one copy missing → codex-api itself fails); `family-picker` and `family-picker-runtime` skip when `dsh-model-family-picker` is not installed. `node test/run-all.mjs` reports: 7 files / 7 passed / 0 failed, 442 checks / 0 failures, `RESULT: PASS`:
 
 | File | Coverage | Checks |
 |---|---|---|
 | `test/host.test.mjs` | tool registration/arguments/Chinese messages, naming fallback to 混合模型, chief and priority, empty roster and default fallback, adapter metadata (`context`/`inputModalities`) and image/retry delegation, `stream` routing and effort degradation, `assertRoute`, cancellation and release, late `ctx.inject`, startup self-check (including the pseudo-default warm-up), prompt section | 259 |
-| `test/client.test.mjs` | bundle/slot/inject registration, static regressions (menu stays open, old code gone, only expected controls install onClick inside the panel), i18n alignment, sessions/search/priority/balance/inlineMixState/orphanModels/familyViewOf/filterFamilies pure helpers, write-queue merging/conflict retry/lifecycle, catalog and balance caches (TTL/single-flight/empty retry/accountFace), component rendering (whole-row tick/slider/chief badge/`/` search shortcut/orphan group/three retry `menuitem`s/fallback select/synced family view with per-row balances/one-tap pick/two-tap clear/composer quick start and read-only guard), routing naming/variantRows/effectiveOrder/reorderRoute/normalizeRoutes/writeRouting/filterHiddenGroups/bridge publication, plus a static check for draggable rows, drag handlers, the grip, the drag hint and the arrow buttons | 103 |
+| `test/client.test.mjs` | bundle/slot/inject registration, static regressions (menu stays open, old code gone, only expected controls install onClick inside the panel), i18n alignment, sessions/search/priority/balance/inlineMixState/orphanModels/familyViewOf/filterFamilies pure helpers, write-queue merging/conflict retry/lifecycle, catalog and balance caches (TTL/single-flight/empty retry/accountFace), component rendering (whole-row tick/slider/chief badge/`/` search shortcut/orphan group/three retry `menuitem`s/fallback select/synced family view with per-row balances/one-tap pick/two-tap clear), routing naming/variantRows/effectiveOrder/reorderRoute/normalizeRoutes/writeRouting/filterHiddenGroups/bridge publication, plus a static check for draggable rows, drag handlers, the grip, the drag hint and the arrow buttons | 101 |
 | `test/integration.test.mjs` | both priority-table copies and chief agreement, naming fallback to 混合模型 and `inputModalities`, panel write → Host read/tool routing, chief change after unticking/clearing, fixable errors point at the 模型下拉 → 混合模型 hint, multi-session isolation, Chinese copy | 12 |
 | `test/codex-api.test.mjs` | static checks for the codex slider patch (see above; skipped when not installed) | 16 |
 | `test/family-picker.test.mjs` | optional: `dsh-model-family-picker` compatibility contract (child-slot declaration/render, 混合模型 family at the bottom and clean label, switch rows in the focus walk, `orderGroups` ordering API + collapse helpers, dual-slot registration and synced family view by this plugin; skipped when not installed) | 8 |

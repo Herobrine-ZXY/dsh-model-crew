@@ -263,9 +263,9 @@ check('apply registers the dictionaries, the inline slot and the family-picker c
   assert.equal(applyFixture.record.locale.length, 1)
   assert.equal(applyFixture.record.locale[0].namespace, 'settings.modelCrew')
   assert.deepEqual(applyFixture.record.formGets, ['model-crew'])
-  assert.deepEqual(applyFixture.record.injected, ['conversation.input.model.options', 'dsh-model-family-picker.options', 'conversation.input.right', 'settings.section'])
-  assert.equal(applyFixture.record.registered.length, 4)
-  const expectedSlots = ['conversation.input.model.options', 'dsh-model-family-picker.options', 'conversation.input.right', 'settings.section']
+  assert.deepEqual(applyFixture.record.injected, ['conversation.input.model.options', 'dsh-model-family-picker.options', 'settings.section'])
+  assert.equal(applyFixture.record.registered.length, 3)
+  const expectedSlots = ['conversation.input.model.options', 'dsh-model-family-picker.options', 'settings.section']
   applyFixture.record.registered.forEach(({ entry, component }, index) => {
     assert.equal(entry.name, expectedSlots[index])
     assert.equal(typeof entry.inject, 'function')
@@ -276,11 +276,6 @@ check('apply registers the dictionaries, the inline slot and the family-picker c
       assert.equal(entry.id, 'model-crew')
       assert.equal(entry.order, 100)
       assert.equal(typeof face.accountFace, 'function')
-    } else if (index === 2) {
-      assert.equal(entry.id, 'model-crew-quick-start')
-      assert.equal(entry.order, 60)
-      assert.equal(typeof entry.label, 'function')
-      assert.equal(typeof face.getModelDirectories, 'function')
     } else {
       assert.equal(entry.id, 'model-crew-routing')
       assert.equal(entry.order, 36)
@@ -335,7 +330,7 @@ check('internals exposes the documented contract surface', () => {
     'orphanModels', 'sameSessions', 'inlineMixState', 'createMixWriter', 'createCatalogStore',
     'catalogStoreFor', 'createBalanceStore', 'balanceStoreFor', 'prettyGroupName',
     'balanceTextOf', 'accountBalanceText', 'accountLocaleOf', 'groupBalanceText',
-    'InlineEffortHost', 'EffortSelect', 'QuickStartButton',
+    'InlineEffortHost', 'EffortSelect',
   ]
   for (const key of expected) {
     assert.ok(Object.prototype.hasOwnProperty.call(internals, key), `missing internals.${key}`)
@@ -348,7 +343,7 @@ check('internals exposes the documented contract surface', () => {
   assert.ok(Array.isArray(internals.PRIORITY_ORDER))
   for (const name of ['entriesOf', 'mixOf', 'withModel', 'withSessionModels', 'createMixWriter', 'createCatalogStore',
     'createBalanceStore', 'inlineMixState', 'filterGroups', 'familyViewOf', 'filterFamilies',
-    'orphanModels', 'priorityOf', 'chiefOf', 'recommendedModels', 'InlineEffortHost', 'EffortSelect', 'QuickStartButton']) {
+    'orphanModels', 'priorityOf', 'chiefOf', 'recommendedModels', 'InlineEffortHost', 'EffortSelect']) {
     assert.equal(typeof internals[name], 'function', `internals.${name} must be a function`)
   }
 })
@@ -441,12 +436,10 @@ check('static: only row ticks, orphan removal, retry, quick pick and clear insta
   // The routing settings page contributes its own onClick handlers; strip that
   // component before counting the model-menu panel's click sites.
   const panelOnly = CODE.replace(/function RoutingSettingsPage[\s\S]*?function mixedRouteSelected/, '')
-  const quickStartAt = panelOnly.indexOf('function QuickStartButton')
-  const panelSlice = quickStartAt >= 0 ? panelOnly.slice(0, quickStartAt) : panelOnly
-  const clickSites = [...panelSlice.matchAll(/onClick:/g)].length
+  const clickSites = [...panelOnly.matchAll(/onClick:/g)].length
   assert.equal(clickSites, 5, `expected 5 onClick sites in the model menu (row toggle + orphan removal + catalog retry + quick pick + clear all), found ${clickSites}`)
-  assert.ok(!/h\('div',\s*\{\s*className:\s*'mcGroup'[^}]*onClick/.test(panelSlice))
-  assert.ok(!/h\('input',\s*\{[\s\S]*?onClick/.test(panelSlice))
+  assert.ok(!/h\('div',\s*\{\s*className:\s*'mcGroup'[^}]*onClick/.test(panelOnly))
+  assert.ok(!/h\('input',\s*\{[\s\S]*?onClick/.test(panelOnly))
 })
 
 check('static: routing settings rows support drag reordering and keep the arrow buttons', () => {
@@ -2819,88 +2812,6 @@ try {
       armed.props.onClick({ currentTarget: armed })
       await settle(runtime)
       assert.deepEqual(ui.snapshot().value.sessions, [], 'the second tap clears the mix')
-    } finally {
-      runtime.unmount()
-    }
-  })
-
-  await checkAsync('component: composer quick start fills two models and switches to the mixed route', async () => {
-    const ui = makeUiForm([])
-    const selectCalls = []
-    let current = { provider: 'deepseek-account', model: 'deepseek-flash' }
-    const directory = {
-      store: { getSnapshot: () => ({ current }) },
-      async select(selection) {
-        selectCalls.push(selection)
-        current = { provider: selection.provider, model: selection.model }
-        return { ok: true, value: undefined }
-      },
-    }
-    const service = { directoryFor: id => { assert.equal(id, 's1'); return directory } }
-    const runtime = renderComponent(internals.QuickStartButton, {
-      t: makeT(en),
-      form: ui.form,
-      remote,
-      sessionId: 's1',
-      useProjection: name => (name === 'modelSelection' ? { next: current } : undefined),
-      useSession: () => false,
-      useSessions: () => false,
-      getModelDirectories: () => service,
-    })
-    await flush(5)
-    try {
-      let tree = rerender(runtime)
-      const button = findAll(tree, node => node.type === 'button' && node.props.className === 'mcQuickStart')[0]
-      assert.ok(button !== undefined, 'the composer quick-start button must exist')
-      assert.equal(textOf(button), 'Let two models help')
-      assert.equal(button.props.title, 'Turn on two-model help for this chat')
-      assert.equal(findAll(tree, node => node.type === 'style').length, 1, 'the button mounts its stylesheet even before the model menu opens')
-      button.props.onClick({ currentTarget: button })
-      await flush(20)
-      await flush(20)
-      tree = rerender(runtime)
-      assert.equal(ui.calls.length, 1, 'the quick start writes the two recommended models once')
-      assert.deepEqual(ui.snapshot().value.sessions, [
-        S('s1', [M('google', 'gemini-4-neon'), M('deepseek-account', 'deepseek-v4-pro')]),
-      ])
-      assert.deepEqual(selectCalls, [{ provider: 'model-crew', model: 'mixed' }])
-      const status = findAll(tree, node => node.props.className === 'mcQuickStartOn')[0]
-      assert.ok(status !== undefined, 'the button turns into an on status')
-      assert.equal(textOf(status), 'Two models are helping')
-      assert.equal(findAll(tree, node => node.type === 'button' && node.props.className === 'mcQuickStart').length, 0)
-    } finally {
-      runtime.unmount()
-    }
-  })
-
-  await checkAsync('component: composer quick start is disabled and explains itself while settings are read-only', async () => {
-    const ui = makeUiForm([], { writable: false })
-    const selectCalls = []
-    const directory = {
-      store: { getSnapshot: () => ({ current: null }) },
-      async select(selection) { selectCalls.push(selection); return { ok: true, value: undefined } },
-    }
-    const runtime = renderComponent(internals.QuickStartButton, {
-      t: makeT(en),
-      form: ui.form,
-      remote,
-      sessionId: 's1',
-      useProjection: name => (name === 'modelSelection' ? { next: null } : undefined),
-      useSession: () => false,
-      useSessions: () => false,
-      getModelDirectories: () => ({ directoryFor: () => directory }),
-    })
-    await flush(5)
-    try {
-      const tree = rerender(runtime)
-      const button = findAll(tree, node => node.type === 'button' && node.props.className === 'mcQuickStart')[0]
-      assert.equal(button.props.disabled, true)
-      assert.equal(button.props.onClick !== undefined, true)
-      assert.equal(findAll(tree, node => node.props.className === 'mcQuickStartNote').map(textOf)[0], 'Can only view, not change')
-      button.props.onClick({ currentTarget: button })
-      await flush(20)
-      assert.equal(ui.calls.length, 0, 'a read-only form must not write')
-      assert.equal(selectCalls.length, 0, 'a read-only form must not switch the route')
     } finally {
       runtime.unmount()
     }
