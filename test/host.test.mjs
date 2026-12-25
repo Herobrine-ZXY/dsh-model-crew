@@ -3228,7 +3228,6 @@ await checkAsync('crew_spawn reports the empty mix or unknown model like crew_as
     }
     assert.match(text, /工作方式：/)
     assert.match(text, /并行发起多个 `crew_spawn`/)
-    assert.match(text, /推理等级的模型会带 `@档位`/)
     assert.match(text, /需要一次性答案用 `crew_ask`，需要动手或多步用 `crew_spawn`/)
   })
 

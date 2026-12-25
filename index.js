@@ -22,18 +22,6 @@
  */
 
 import z from '@deepseek-ai/schemastery'
-import {
-  ModelRouter,
-  ModelCatalog,
-  FailoverPolicy,
-  ProviderHealth,
-  officialModelName,
-  describeVariant,
-  variantKeyOfName,
-  normalizeModelDisplayName,
-  normalizeFailure,
-  ROUTED_MARK,
-} from './routing.js'
 
 export const name = 'model-crew'
 
@@ -86,22 +74,9 @@ export const MixEntry = z.object({
   models: z.array(MixModel).default([]),
 })
 
-/** One model variant's provider order, e.g. DeepSeek-V4.1-Flash → [workbuddy, deepseek-account]. */
-export const RouteEntry = z.object({
-  /** Canonical variant key (normalized official name). */
-  variant: z.string().default(''),
-  /** Display name of the variant (official name). */
-  name: z.string().default(''),
-  /** Providers in the order they should be tried. */
-  providers: z.array(z.string()).default([]),
-})
-
 /** Plugin configuration. `sessions` is volatile: the picker rewrites it atomically. */
 export const Config = z.object({
   sessions: z.array(MixEntry).default([]).volatile(),
-  /** Adaptive provider routing: enabled flag and per-variant provider order. */
-  routingEnabled: z.boolean().default(true).volatile(),
-  routes: z.array(RouteEntry).default([]).volatile(),
 })
 
 /** Write one diagnostic line to the Host log when one is available. */
@@ -581,25 +556,6 @@ export function createCrewAdapter(ctx, config) {
     },
   }
   return adapter
-}
-
-/**
- * Build the adaptive router bound to this plugin context and config.
- * Reads the live LLM registry and live Config on every request, so catalog
- * changes and settings edits apply without remounting the plugin.
- * @param {object} ctx - plugin context.
- * @param {typeof Config} config - live plugin configuration.
- * @returns {ModelRouter}
- */
-export function createModelRouter(ctx, config) {
-  return new ModelRouter({
-    getLlm: () => (ctx === undefined || ctx === null || typeof ctx.get !== 'function' ? undefined : ctx.get('llm')),
-    getConfig: () => config,
-    log: (level, message) => {
-      if (level === 'warn') warn(ctx, message)
-      else info(ctx, message)
-    },
-  })
 }
 
 /**
@@ -1330,29 +1286,7 @@ export function apply(ctx, config = {}) {
 
   // Make the mixed route a real, selectable row in the composer's model list.
   whenLlm(ctx, (scope, llm) => {
-    if (llm === undefined || llm === null) return
-    // Adaptive provider routing: one waterfall listener on every model call.
-    // Installed with the LLM service so it also covers requests that do not
-    // go through the mixed route (a plain DeepSeek-V4.1-Flash selection still
-    // fails over from WorkBuddy to the DeepSeek account). Registered on the
-    // injected scope so unloading the plugin or the LLM service removes it.
-    try {
-      const router = createModelRouter(ctx, config)
-      const on = typeof scope.on === 'function' ? scope.on.bind(scope) : undefined
-      if (on !== undefined) {
-        on('llm/stream', (options, next) => router.intercept(options, next))
-        const refresh = () => router.invalidateCatalog()
-        on('llm/adapters-updated', refresh)
-        on('llm/models-updated', refresh)
-        // Warm the provider → variant projection once, so the first user
-        // request does not pay the catalog read. Failures are harmless: the
-        // request path refreshes lazily again.
-        void router.ensureCatalog(llm).catch(() => {})
-      }
-    } catch (error) {
-      warn(ctx, `无法安装自适应路由：${messageOf(error)}`)
-    }
-    if (typeof llm.registerAdapter !== 'function') return
+    if (llm === undefined || llm === null || typeof llm.registerAdapter !== 'function') return
     // If the stored default is the mixed route (selected in an earlier run) and
     // this process never saw a real default, warm the catalog fallback once so
     // metadata/image delegation works before the first request.
@@ -1445,8 +1379,6 @@ export function apply(ctx, config = {}) {
         + '3) 收口：子代理完成后会向你汇报，你校核、合并，再统一用流式回复用户；\n'
         + '4) 一句话能答完的简单请求不要为了分派而分派；名单里只有一个模型时，除确实需要并行或第二意见外，直接自己完成。\n'
         + '重活（架构、复杂推理、代码实现与评审）给最强的；轻活（摘要、提取、翻译、批量小任务）给最快的。'
-        + '名单里设置了推理等级的模型会带 `@档位`；同一型号档位越高越适合难题，'
-        + '简单任务优先用低档或较快的模型，不要一律用最高档。'
         + '需要一次性答案用 `crew_ask`，需要动手或多步用 `crew_spawn`。汇报时说明哪个模型做了哪部分。'
         + '名单外的模型不可用；名单变化后用 `crew_list` 重读。'
     },

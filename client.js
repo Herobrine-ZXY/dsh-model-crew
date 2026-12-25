@@ -138,16 +138,6 @@ window.__ModuleLoader__.load({
       orphanGroup: 'Not in the current catalog',
       orphanHint: 'These ticked models are missing from the current catalog or hidden; click a row to remove it from the mix.',
       unknownError: 'unknown error',
-      routingTitle: 'Model routing',
-      routingIntro: 'Pick a model type once; requests try the providers below in order and automatically fall back to the next provider when one runs out of balance, quota or sign-in. Model types are kept apart (e.g. DeepSeek-V4.1-Flash vs DeepSeek-V4-Pro).',
-      routingEnabled: 'Enable adaptive provider fallback',
-      routingEmpty: 'No models available. Set up a provider under Settings → Models first.',
-      routingProviders: '{count} providers',
-      routingSingleProvider: '1 provider',
-      routingMoveUp: 'Move {provider} up',
-      routingMoveDown: 'Move {provider} down',
-      routingDragHint: 'Drag a provider row to reorder it (the ↑/↓ buttons also work).',
-      routingSaveFailed: 'Save failed: ',
     }
 
     const zh = {
@@ -183,16 +173,6 @@ window.__ModuleLoader__.load({
       orphanGroup: '已不在当前目录',
       orphanHint: '这些已勾选模型不在当前目录或已被隐藏，点击可移出名单。',
       unknownError: '未知错误',
-      routingTitle: '模型路由',
-      routingIntro: '只需选一次模型型号；请求会按下面的顺序尝试各个提供商，某个提供商余额不足、额度用尽或未登录时自动回退到下一个。不同型号分开设置（如 DeepSeek-V4.1-Flash 与 DeepSeek-V4-Pro 各自独立）。',
-      routingEnabled: '启用自适应提供商回退',
-      routingEmpty: '还没有可用模型，先到「设置 → 模型」把提供商配好。',
-      routingProviders: '{count} 个提供商',
-      routingSingleProvider: '1 个提供商',
-      routingMoveUp: '上移 {provider}',
-      routingMoveDown: '下移 {provider}',
-      routingDragHint: '拖动提供商行可调整顺序（也可用 ↑/↓ 按钮）。',
-      routingSaveFailed: '保存失败：',
     }
 
     /** Provider id → readable group title; `deepseek-account` reads as "DeepSeek". */
@@ -296,46 +276,6 @@ window.__ModuleLoader__.load({
       '.mcBtn:focus-visible{outline:var(--dsw-focus-ring-width,2px) solid ',
       'var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:1px}',
       '@media (hover:hover){.mcBtn:hover{background:var(--dsw-alias-interactive-bg-hover)}}',
-      // ---- Adaptive provider routing settings page ----
-      '.mrPage{display:flex;flex-direction:column;gap:12px;padding:4px 2px;min-width:0}',
-      '.mrIntro{margin:0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}',
-      '.mrToolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}',
-      '.mrToggle{display:inline-flex;align-items:center;gap:6px;font-size:12px;line-height:18px;color:var(--dsw-alias-label-primary);cursor:pointer}',
-      '.mrBtn{box-sizing:border-box;height:26px;padding:0 10px;font:inherit;font-size:12px;line-height:18px;cursor:pointer;',
-      'color:var(--dsw-alias-label-secondary);background:transparent;border:.5px solid var(--dsw-alias-border-l4);',
-      'border-radius:var(--dsw-radius-sm)}',
-      '@media (hover:hover){.mrBtn:hover{background:var(--dsw-alias-interactive-bg-hover)}}',
-      '.mrBtn:focus-visible{outline:var(--dsw-focus-ring-width,2px) solid ',
-      'var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:1px}',
-      '.mrBtn:disabled{opacity:.5;cursor:default}',
-      '.mrNote{margin:0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}',
-      '.mrErr{color:var(--dsw-alias-state-error-primary)}',
-      '.mrGroup{display:flex;flex-direction:column;gap:6px;min-width:0;padding:10px;border-radius:var(--dsw-radius-md);',
-      'border:.5px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1)}',
-      '.mrGroupHead{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}',
-      '.mrGroupName{font-size:13px;line-height:20px;font-weight:500;color:var(--dsw-alias-label-primary);overflow:hidden;',
-      'text-overflow:ellipsis;white-space:nowrap}',
-      '.mrChip{flex:none;font-size:11px;line-height:16px;padding:0 7px;border-radius:999px;',
-      'background:var(--dsw-alias-bg-module-platform);color:var(--dsw-alias-label-secondary)}',
-      '.mrOrder{display:flex;flex-direction:column;gap:4px;min-width:0}',
-      '.mrRow{display:flex;align-items:center;gap:8px;min-width:0;padding:5px 8px;border-radius:var(--dsw-radius-sm);',
-      'background:var(--dsw-alias-bg-base);font-size:12px;line-height:18px;color:var(--dsw-alias-label-primary)}',
-      '.mrRow[draggable="true"]{cursor:grab}',
-      '.mrRow.mrRowDragging{opacity:.45}',
-      '.mrRow.mrRowDrop{outline:1px dashed var(--dsw-alias-state-business-primary);outline-offset:-1px;',
-      'background:var(--dsw-alias-interactive-bg-hover)}',
-      '.mrGrip{flex:none;color:var(--dsw-alias-label-caption);font-size:11px;line-height:1;letter-spacing:-1px;',
-      'user-select:none;pointer-events:none}',
-      '.mrIdx{flex:none;width:18px;text-align:right;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums}',
-      '.mrProv{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
-      '.mrProvId{color:var(--dsw-alias-label-caption);font-size:11px;margin-left:6px}',
-      '.mrActions{display:inline-flex;align-items:center;gap:4px;flex:none}',
-      '.mrMini{box-sizing:border-box;height:22px;padding:0 7px;font:inherit;font-size:11px;line-height:18px;cursor:pointer;',
-      'color:var(--dsw-alias-label-secondary);background:transparent;border:.5px solid var(--dsw-alias-border-l4);',
-      'border-radius:var(--dsw-radius-sm)}',
-      '@media (hover:hover){.mrMini:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}}',
-      '.mrMini:disabled{opacity:.4;cursor:default}',
-      '.mrEmpty{margin:0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}',
     ].join('')
 
     // ---------------------------------------------------------------------------
@@ -556,533 +496,6 @@ window.__ModuleLoader__.load({
       if (model === null || model === undefined) return ''
       if (typeof model.name === 'string' && model.name !== '') return model.name
       return typeof model.id === 'string' ? model.id : ''
-    }
-
-    // ---------------------------------------------------------------------------
-    // Adaptive provider routing: naming, settings read/write, settings page
-    // ---------------------------------------------------------------------------
-
-    const DISPLAY_BRANDS = [
-      [/^deepseek(?=[-. ]|$)/i, 'DeepSeek'],
-      [/^gemini(?=[-. ]|$)/i, 'Gemini'],
-      [/^minimax(?=[-. ]|$)/i, 'MiniMax'],
-      [/^glm(?=[-. ]|$)/i, 'GLM'],
-      [/^kimi(?=[-. ]|$)/i, 'Kimi'],
-      [/^qwen([0-9.]+)(?=[-. :]|$)/i, (_, n) => `Qwen${n}`],
-      [/^qwen(?=[-. ]|$)/i, 'Qwen'],
-      [/^qwq(?=[-. ]|$)/i, 'QwQ'],
-      [/^gpt(?=[-. ]|$)/i, 'GPT'],
-      [/^claude(?=[-. ]|$)/i, 'Claude'],
-      [/^grok(?=[-. ]|$)/i, 'Grok'],
-      [/^mistral(?=[-. ]|$)/i, 'Mistral'],
-    ]
-
-    /** Normalize a raw display name without knowing the model family. */
-    function normalizeModelDisplayName(rawName) {
-      let out = String(rawName || '').trim()
-      for (const [pattern, brand] of DISPLAY_BRANDS) {
-        if (!pattern.test(out)) continue
-        out = out.replace(pattern, brand)
-        break
-      }
-      out = out.replace(/-([a-z])/g, (_, c) => `-${c.toUpperCase()}`)
-      return out.replace(/^[a-z]/, c => c.toUpperCase())
-    }
-
-    function officialWord(part) {
-      const text = String(part || '')
-      return text.length === 0 ? text : text.charAt(0).toUpperCase() + text.slice(1)
-    }
-
-    /**
-     * Official display name for a model id (mirrors the family picker and
-     * the host router, so every surface names one model variant the same way).
-     */
-    function officialModelName(id, fallbackName) {
-      const rawId = String(id || '').trim()
-      const raw = String(fallbackName || rawId || '').trim()
-      const key = rawId.toLowerCase()
-      if (key === '') return normalizeModelDisplayName(raw)
-      if (key === 'mixed' || key === 'model-crew') return normalizeModelDisplayName(raw)
-      // Drop a trailing `-free` offer marker (Our Free Model's free lane) so
-      // the free offer merges with the same official model type.
-      if (/-free$/.test(key)) return officialModelName(key.slice(0, -5), raw)
-      let match = /^claude-(fable|opus|sonnet|haiku)-(\d+)(?:-(\d+))?(?:-(.*))?$/.exec(key)
-      if (match !== null) {
-        const family = officialWord(match[1])
-        const version = match[3] !== undefined ? `${match[2]}.${match[3]}` : match[2]
-        const extra = match[4] === undefined || match[4] === '' ? '' : ' ' + match[4].split('-').filter(Boolean).map(officialWord).join(' ')
-        return `Claude ${family} ${version}${extra}`
-      }
-      match = /^gpt-(\d+(?:\.\d+)?)(o?)(?:-(.*))?$/.exec(key)
-      if (match !== null) {
-        const rest = match[3] || ''
-        const date = /(?:^|-)(\d{4}-\d{2}-\d{2})$/.exec(rest)
-        let clean = rest
-        if (date !== null) clean = rest.slice(0, rest.length - date[0].length)
-        const words = clean.split('-').filter(Boolean).map(part => (part === 'mini' || part === 'nano' ? part : officialWord(part)))
-        let out = `GPT-${match[1]}${match[2]}`
-        if (words.length > 0) out += ' ' + words.join(' ')
-        if (date !== null) out += ` (${date[1]})`
-        return out
-      }
-      match = /^o(\d+)(?:-(.*))?$/.exec(key)
-      if (match !== null) return `o${match[1]}` + (match[2] ? `-${match[2]}` : '')
-      match = /^deepseek-v(\d+(?:\.\d+)?)(?:-(.*))?$/.exec(key)
-      if (match !== null) {
-        const words = (match[2] || '').split('-').filter(Boolean).map(officialWord)
-        return `DeepSeek-V${match[1]}` + (words.length > 0 ? '-' + words.join('-') : '')
-      }
-      match = /^deepseek-(.+)$/.exec(key)
-      if (match !== null) {
-        const fromName = /deepseek[\s\-_]*v?(\d+(?:\.\d+)?)/i.exec(raw)
-        const version = fromName !== null ? fromName[1] : ''
-        const words = match[1].split('-').filter(Boolean).map(officialWord)
-        return `DeepSeek${version !== '' ? `-V${version}` : ''}` + (words.length > 0 ? '-' + words.join('-') : '')
-      }
-      match = /^gemini-(\d+(?:\.\d+)?)(?:-(.*))?$/.exec(key)
-      if (match !== null) {
-        const words = (match[2] || '').split('-').filter(Boolean).map(officialWord)
-        return `Gemini ${match[1]}` + (words.length > 0 ? ' ' + words.join(' ') : '')
-      }
-      match = /^minimax-(.+)$/.exec(key)
-      if (match !== null) {
-        const words = match[1].split('-').filter(Boolean).map(part => (/^m/i.test(part) ? `M${part.slice(1)}` : officialWord(part)))
-        return 'MiniMax-' + words.join('-')
-      }
-      match = /^glm-(\d+(?:\.\d+)?)(?:-(.*))?$/.exec(key)
-      if (match !== null) {
-        const words = (match[2] || '').split('-').filter(Boolean).map(officialWord)
-        return `GLM-${match[1]}` + (words.length > 0 ? '-' + words.join('-') : '')
-      }
-      match = /^kimi-k(\d+(?:\.\d+)?)(?:-(.*))?$/.exec(key)
-      if (match !== null) {
-        const words = (match[2] || '').split('-').filter(Boolean).map(officialWord)
-        return `Kimi K${match[1]}` + (words.length > 0 ? ' ' + words.join(' ') : '')
-      }
-      match = /^qwen-?(\d+(?:\.\d+)?)(?:-(.*))?$/.exec(key)
-      if (match !== null) {
-        const rest = (match[2] || '').split(':')[0]
-        const words = rest.split('-').filter(Boolean).map(officialWord)
-        return `Qwen${match[1]}` + (words.length > 0 ? '-' + words.join('-') : '')
-      }
-      match = /^grok-(\d+(?:\.\d+)?)(?:-(.*))?$/.exec(key)
-      if (match !== null) {
-        const words = (match[2] || '').split('-').filter(Boolean).map(officialWord)
-        return `Grok ${match[1]}` + (words.length > 0 ? ' ' + words.join(' ') : '')
-      }
-      return normalizeModelDisplayName(raw)
-    }
-
-    /** Canonical variant key of one official name (shared with the host router). */
-    function variantKeyOfName(name) {
-      return String(name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
-    }
-
-    /** Variant key + official name for one provider model entry. */
-    function describeVariant(id, fallbackName) {
-      const name = officialModelName(id, fallbackName)
-      return { key: variantKeyOfName(name), name }
-    }
-
-    /** One provider's offering of one variant. */
-    function variantEntryOf(group, model) {
-      const rawName = modelName(model)
-      const variant = describeVariant(model.id, rawName)
-      return {
-        provider: group.id,
-        providerName: prettyGroupName(group),
-        model: model.id,
-        name: rawName,
-        variantKey: variant.key,
-        variantName: variant.name,
-      }
-    }
-
-    /** Default provider preference for a variant when no route was arranged. */
-    function defaultProviderRank(provider) {
-      if (provider === DEEPSEEK_ACCOUNT) return 0
-      if (provider === 'deepseek-official' || provider === 'deepseek') return 1
-      return 2
-    }
-
-    /**
-     * Collapse provider catalogs into model variants: one row per official
-     * model type, carrying every provider that offers it. Input groups are
-     * the raw catalog (including non-chat rows, which are skipped).
-     */
-    function variantRows(groups, hiddenSet) {
-      const map = new Map()
-      for (const group of Array.isArray(groups) ? groups : []) {
-        if (group === null || group === undefined || typeof group !== 'object' || isMixedRoute(group)) continue
-        if (typeof group.id !== 'string' || group.id === '') continue
-        for (const model of modelsOf(group)) {
-          if (!isChatModel(model)) continue
-          if (typeof model.id !== 'string' || model.id === '') continue
-          if (hiddenSet instanceof Set && hiddenSet.has(group.id + '/' + model.id)) continue
-          const entry = variantEntryOf(group, model)
-          if (entry.variantKey === '') continue
-          let row = map.get(entry.variantKey)
-          if (row === undefined) {
-            row = { key: entry.variantKey, name: entry.variantName, providers: [] }
-            map.set(entry.variantKey, row)
-          }
-          if (!row.providers.some(existing => existing.provider === entry.provider)) row.providers.push(entry)
-        }
-      }
-      const rows = [...map.values()]
-      for (const row of rows) {
-        row.providers.sort((left, right) => defaultProviderRank(left.provider) - defaultProviderRank(right.provider)
-          || left.provider.localeCompare(right.provider))
-      }
-      rows.sort((left, right) => left.name.localeCompare(right.name))
-      return rows
-    }
-
-    /** Read the model-picker hidden list (maintained by the visibility plugins). */
-    function readHiddenModels() {
-      try {
-        if (typeof localStorage === 'undefined' || localStorage === null) return '[]'
-        return localStorage.getItem('dsh-model-picker.hidden.v1') || '[]'
-      } catch {
-        return '[]'
-      }
-    }
-
-    function hiddenSetOf(json) {
-      try {
-        const arr = JSON.parse(json)
-        return new Set(Array.isArray(arr) ? arr.map(String) : [])
-      } catch {
-        return new Set()
-      }
-    }
-
-    /** Subscribe to hidden-model changes; returns the live hidden key set. */
-    function useHiddenModels() {
-      const [json, setJson] = React.useState(() => readHiddenModels())
-      React.useEffect(() => {
-        const onHidden = () => setJson(readHiddenModels())
-        try {
-          if (typeof window !== 'undefined' && window !== null && typeof window.addEventListener === 'function') {
-            window.addEventListener('dsh-model-picker-hidden-changed', onHidden)
-            window.addEventListener('storage', onHidden)
-            return () => {
-              window.removeEventListener('dsh-model-picker-hidden-changed', onHidden)
-              window.removeEventListener('storage', onHidden)
-            }
-          }
-        } catch {
-          // A host without window events simply never refreshes.
-        }
-        return undefined
-      }, [])
-      return React.useMemo(() => hiddenSetOf(json), [json])
-    }
-
-    /** Filter catalog groups down to the models visible in the model picker. */
-    function filterHiddenGroups(groups, hiddenSet) {
-      const out = []
-      for (const group of Array.isArray(groups) ? groups : []) {
-        if (group === null || group === undefined || typeof group !== 'object' || isMixedRoute(group)) continue
-        const groupId = typeof group.id === 'string' ? group.id : ''
-        const models = modelsOf(group).filter(model => isChatModel(model) && !(hiddenSet instanceof Set
-          && hiddenSet.has(groupId + '/' + (typeof model?.id === 'string' ? model.id : ''))))
-        if (models.length > 0) out.push({ ...group, models })
-      }
-      return out
-    }
-
-    /** Variant key of one provider/model route (catalog names versionless ids). */
-    function variantKeyOfRoute(groups, provider, modelId) {
-      for (const group of Array.isArray(groups) ? groups : []) {
-        if (group === null || group === undefined || typeof group !== 'object' || group.id !== provider) continue
-        for (const model of modelsOf(group)) {
-          if (model !== null && model !== undefined && model.id === modelId) {
-            return variantKeyOfName(officialModelName(modelId, modelName(model)))
-          }
-        }
-      }
-      return variantKeyOfName(officialModelName(modelId, modelId))
-    }
-
-    /** Normalize the routing settings stored in this plugin's Config. */
-    function normalizeRoutes(raw) {
-      const list = Array.isArray(raw) ? raw : []
-      const out = []
-      const seen = new Set()
-      for (const item of list) {
-        if (item === null || item === undefined || typeof item !== 'object') continue
-        const variant = typeof item.variant === 'string' ? item.variant.trim().toLowerCase() : ''
-        if (variant === '' || seen.has(variant)) continue
-        seen.add(variant)
-        const providers = []
-        for (const provider of Array.isArray(item.providers) ? item.providers : []) {
-          if (typeof provider !== 'string') continue
-          const id = provider.trim()
-          if (id === '' || providers.includes(id)) continue
-          providers.push(id)
-        }
-        out.push({
-          variant,
-          name: typeof item.name === 'string' ? item.name : '',
-          providers,
-        })
-      }
-      return out
-    }
-
-    /** Effective provider order for one variant: configured order, then the rest in default order. */
-    function effectiveOrder(row, routes) {
-      const route = routes.find(item => item.variant === row.key)
-      const configured = route === undefined ? [] : route.providers
-      // One variant can be offered by the same provider under several model
-      // ids (e.g. a paid and a free offer). They all belong to the same
-      // variant row and are grouped per provider, so one provider appears
-      // once in the order while each of its offers stays selectable.
-      const byProvider = new Map()
-      for (const entry of row.providers) {
-        if (!byProvider.has(entry.provider)) byProvider.set(entry.provider, [])
-        byProvider.get(entry.provider).push(entry)
-      }
-      const ordered = []
-      const seen = new Set()
-      for (const provider of configured) {
-        if (!byProvider.has(provider) || seen.has(provider)) continue
-        ordered.push({ provider, entries: byProvider.get(provider) })
-        seen.add(provider)
-      }
-      for (const [provider, entries] of byProvider) {
-        if (seen.has(provider)) continue
-        ordered.push({ provider, entries })
-        seen.add(provider)
-      }
-      return ordered
-    }
-
-    /**
-     * Move one provider to the position of another inside its variant, the
-     * drag-and-drop semantics of the routing settings page. Returns the next
-     * routes array, or null when either provider is unknown or nothing moves.
-     */
-    function reorderRoute(routes, row, provider, targetProvider) {
-      const ordered = effectiveOrder(row, routes).map(entry => entry.provider)
-      const from = ordered.indexOf(provider)
-      const to = ordered.indexOf(targetProvider)
-      if (from < 0 || to < 0 || from === to) return null
-      const next = [...ordered]
-      next.splice(from, 1)
-      next.splice(to, 0, provider)
-      const nextRoutes = routes.filter(item => item.variant !== row.key)
-      nextRoutes.push({ variant: row.key, name: row.name, providers: next })
-      return nextRoutes
-    }
-
-    /** Write one routing patch (routingEnabled / routes) through the config form. */
-    async function writeRouting(form, patch) {
-      const snapshot = form.getSnapshot()
-      const value = snapshot !== null && snapshot !== undefined && snapshot.value !== undefined
-        ? snapshot.value
-        : (snapshot !== null && snapshot !== undefined ? snapshot : {})
-      const ops = []
-      if (Object.prototype.hasOwnProperty.call(patch, 'routingEnabled')) {
-        ops.push({ op: 'set', path: ['routingEnabled'], value: patch.routingEnabled === true })
-      }
-      if (Object.prototype.hasOwnProperty.call(patch, 'routes')) {
-        ops.push({ op: 'set', path: ['routes'], value: normalizeRoutes(patch.routes) })
-      }
-      if (ops.length === 0) return true
-      const revision = typeof snapshot?.revision === 'number' && Number.isFinite(snapshot.revision) ? snapshot.revision : undefined
-      const accepted = revision === undefined ? await form.mutate(ops) : await form.mutate(ops, revision)
-      return accepted === true
-    }
-
-    /** Broadcast a routing change so other open pages / pickers re-read the config. */
-    function announceRoutingChanged() {
-      try {
-        if (typeof window !== 'undefined' && window !== null && typeof window.dispatchEvent === 'function' && typeof Event === 'function') {
-          window.dispatchEvent(new Event('dsh-model-crew-routing-changed'))
-        }
-      } catch {
-        // Broadcasting is best-effort.
-      }
-    }
-
-    /**
-     * Settings page: per model variant, arrange the provider order the router
-     * tries. Lives in the `settings.section` slot (id `model-crew-routing`).
-     */
-    function RoutingSettingsPage(props) {
-      const { t, form, remote, locale, accountFace } = props
-      const snapshot = useFormSnapshot(form)
-      const catalogStore = catalogStoreFor(remote)
-      const catalog = React.useSyncExternalStore(catalogStore.subscribe, catalogStore.getSnapshot)
-      const [saving, setSaving] = React.useState(false)
-      const [error, setError] = React.useState(null)
-      const [revision, setRevision] = React.useState(0)
-      const [drag, setDrag] = React.useState(null)
-      const hiddenSet = useHiddenModels()
-
-      React.useEffect(() => {
-        void catalogStore.ensure()
-        return catalogStore.activate()
-      }, [catalogStore])
-      React.useEffect(() => {
-        const onChanged = () => setRevision(value => value + 1)
-        try {
-          if (typeof window !== 'undefined' && window !== null) window.addEventListener('dsh-model-crew-routing-changed', onChanged)
-        } catch { /* ignore */ }
-        return () => {
-          try {
-            if (typeof window !== 'undefined' && window !== null) window.removeEventListener('dsh-model-crew-routing-changed', onChanged)
-          } catch { /* ignore */ }
-        }
-      }, [])
-
-      const value = snapshot !== null && snapshot !== undefined && snapshot.value !== undefined ? snapshot.value : {}
-      const enabled = value.routingEnabled !== false
-      const routes = React.useMemo(() => normalizeRoutes(value.routes), [snapshot])
-      const lock = Boolean(props.locked) || snapshot.status !== 'ready' || snapshot.writable !== true
-      const rows = React.useMemo(() => variantRows(catalog.groups, hiddenSet), [catalog.groups, hiddenSet])
-
-      const save = async patch => {
-        if (lock) return
-        setSaving(true)
-        setError(null)
-        try {
-          const accepted = await writeRouting(form, patch)
-          if (!accepted) setError(t('routingSaveFailed'))
-          else announceRoutingChanged()
-        } catch (failure) {
-          setError(`${t('routingSaveFailed')}${failure instanceof Error ? failure.message : String(failure)}`)
-        } finally {
-          setSaving(false)
-        }
-      }
-
-      const move = (row, provider, delta) => {
-        const ordered = effectiveOrder(row, routes).map(entry => entry.provider)
-        const at = ordered.indexOf(provider)
-        const target = at + delta
-        if (at < 0 || target < 0 || target >= ordered.length) return
-        const next = [...ordered]
-        next[at] = ordered[target]
-        next[target] = provider
-        const nextRoutes = routes.filter(item => item.variant !== row.key)
-        nextRoutes.push({ variant: row.key, name: row.name, providers: next })
-        void save({ routes: nextRoutes })
-      }
-
-      const beginDrag = (row, provider, event) => {
-        if (lock || saving) return
-        if (event !== null && event !== undefined && event.dataTransfer !== null && event.dataTransfer !== undefined) {
-          try {
-            event.dataTransfer.effectAllowed = 'move'
-            event.dataTransfer.setData('text/plain', `${row.key}/${provider}`)
-          } catch {
-            // A host without a full DataTransfer still gets pointer reordering.
-          }
-        }
-        setDrag({ variant: row.key, provider, over: null })
-      }
-
-      const overRow = (row, provider, event) => {
-        if (drag === null || drag.variant !== row.key) return
-        if (event !== null && event !== undefined && typeof event.preventDefault === 'function') event.preventDefault()
-        if (event !== null && event !== undefined && event.dataTransfer !== null && event.dataTransfer !== undefined) {
-          try { event.dataTransfer.dropEffect = 'move' } catch { /* ignore */ }
-        }
-        if (drag.over !== provider) setDrag({ ...drag, over: provider })
-      }
-
-      const dropOn = (row, provider, event) => {
-        if (event !== null && event !== undefined && typeof event.preventDefault === 'function') event.preventDefault()
-        const current = drag
-        setDrag(null)
-        if (current === null || current.variant !== row.key || current.provider === provider) return
-        const nextRoutes = reorderRoute(routes, row, current.provider, provider)
-        if (nextRoutes !== null) void save({ routes: nextRoutes })
-      }
-
-      const toggle = () => { void save({ routingEnabled: !enabled }) }
-
-      // Pause the family picker's automatic collapse of provider duplicates
-      // while this page is open, so every provider offer stays visible and
-      // selectable here (the picker itself keeps collapsing).
-      React.useEffect(() => {
-        try {
-          if (typeof window !== 'undefined' && window !== null) window.__dshModelCrewRoutingPaused = true
-        } catch { /* ignore */ }
-        return () => {
-          try {
-            if (typeof window !== 'undefined' && window !== null) delete window.__dshModelCrewRoutingPaused
-          } catch { /* ignore */ }
-          announceRoutingChanged()
-        }
-      }, [])
-
-      const loading = catalog.status === 'loading' || catalog.status === 'idle' || snapshot.status === 'loading'
-      const failed = catalog.status === 'error'
-
-      return h('div', { className: 'mrPage', 'data-routing-settings': '1' },
-        h('style', null, CSS),
-        h('p', { className: 'mrIntro' }, t('routingIntro')),
-        rows.length > 0 ? h('p', { className: 'mrNote' }, t('routingDragHint')) : null,
-        h('div', { className: 'mrToolbar' },
-          h('label', { className: 'mrToggle' },
-            h('input', {
-              type: 'checkbox',
-              checked: enabled,
-              disabled: lock || saving,
-              onChange: toggle,
-            }),
-            h('span', null, t('routingEnabled'))),
-          saving ? h('span', { className: 'mrNote' }, t('mixSaving')) : null),
-        error === null ? null : h('p', { className: 'mrNote mrErr', role: 'alert' }, error),
-        lock ? h('p', { className: 'mrNote' }, snapshot.status === 'unavailable' ? t('mixUnavailable') : t('mixReadOnly')) : null,
-        loading ? h('p', { className: 'mrNote' }, t('mixLoading')) : null,
-        failed ? h('div', { className: 'mrNote' },
-          h('span', null, t('catalogError')),
-          h('button', { type: 'button', className: 'mrBtn', onClick: () => { void catalogStore.retry() } }, t('catalogRetry'))) : null,
-        !loading && !failed && rows.length === 0 ? h('p', { className: 'mrEmpty' }, t('routingEmpty')) : null,
-        rows.map(row => {
-          const ordered = effectiveOrder(row, routes)
-          const multiple = ordered.length > 1
-          return h('div', { key: row.key, className: 'mrGroup', 'data-variant': row.key },
-            h('div', { className: 'mrGroupHead' },
-              h('span', { className: 'mrGroupName', title: row.name }, row.name),
-              h('span', { className: 'mrChip' }, multiple ? t('routingProviders', { count: String(ordered.length) }) : t('routingSingleProvider'))),
-            h('div', { className: 'mrOrder' },
-              ordered.map((group, index) => h('div', {
-                key: group.provider,
-                className: `mrRow${drag !== null && drag.variant === row.key && drag.provider === group.provider ? ' mrRowDragging' : ''}${drag !== null && drag.variant === row.key && drag.over === group.provider && drag.provider !== group.provider ? ' mrRowDrop' : ''}`,
-                'data-provider': group.provider,
-                draggable: !lock && !saving,
-                title: t('routingDragHint'),
-                onDragStart: event => beginDrag(row, group.provider, event),
-                onDragOver: event => overRow(row, group.provider, event),
-                onDrop: event => dropOn(row, group.provider, event),
-                onDragEnd: () => setDrag(null),
-              },
-                h('span', { className: 'mrGrip', 'aria-hidden': 'true' }, '⋮⋮'),
-                h('span', { className: 'mrIdx' }, String(index + 1)),
-                h('span', { className: 'mrProv' }, group.entries[0].providerName,
-                  group.entries[0].providerName !== group.provider ? h('span', { className: 'mrProvId' }, group.provider) : null,
-                  group.entries.length > 1
-                    ? h('span', { className: 'mrOffers' }, group.entries.map(entry => entry.model).join(' & '))
-                    : null),
-                h('span', { className: 'mrActions' },
-                  h('button', {
-                    type: 'button', className: 'mrMini', disabled: lock || saving || index === 0,
-                    'aria-label': t('routingMoveUp', { provider: group.entries[0].providerName }),
-                    onClick: () => move(row, group.provider, -1),
-                  }, '↑'),
-                  h('button', {
-                    type: 'button', className: 'mrMini', disabled: lock || saving || index === ordered.length - 1,
-                    'aria-label': t('routingMoveDown', { provider: group.entries[0].providerName }),
-                    onClick: () => move(row, group.provider, 1),
-                  }, '↓'))))))
-        }))
     }
 
     /**
@@ -1348,9 +761,6 @@ window.__ModuleLoader__.load({
               group,
               model,
               display: typeof choice.display === 'string' && choice.display !== '' ? choice.display : modelName(model),
-              routed: choice.routed === true,
-              variantKey: typeof choice.variantKey === 'string' ? choice.variantKey : '',
-              providers: Array.isArray(choice.providers) ? choice.providers : [],
             })
           }
           if (choices.length > 0) result.push({ family, choices })
@@ -2780,14 +2190,10 @@ window.__ModuleLoader__.load({
       const catalog = React.useSyncExternalStore(catalogStore.subscribe, catalogStore.getSnapshot)
       const balanceStore = balanceStoreFor(remote)
       const balanceState = React.useSyncExternalStore(balanceStore.subscribe, balanceStore.getSnapshot)
-      const hiddenSet = useHiddenModels()
 
       const catalogGroups = catalog.groups
-      // Follow the model picker: models hidden by the visibility plugins are
-      // not offered in the roster either.
-      const groups = React.useMemo(() => filterHiddenGroups(catalogGroups, hiddenSet), [catalogGroups, hiddenSet])
       let totalModels = 0
-      for (const group of groups) totalModels += modelsOf(group).length
+      for (const group of catalogGroups) totalModels += modelsOf(group).length
       const showSearch = totalModels > SEARCH_THRESHOLD
 
       // Keep the search field empty while it is hidden, so a stale query cannot
@@ -2833,6 +2239,7 @@ window.__ModuleLoader__.load({
       const sessions = writerState.desired !== null ? writerState.desired : hostSessions
       const mix = mixOfEntries(sessions, sessionId)
       const chief = chiefOf(mix)
+      const groups = catalogGroups
       // While dsh-model-family-picker is active the panel follows the exact
       // family grouping/order/display names of the model list the user just
       // used; with the shipped selector (no API) it stays provider-grouped.
@@ -2925,8 +2332,9 @@ window.__ModuleLoader__.load({
         })
       }
 
-      const toggle = (group, model, variantKey) => {
+      const toggle = (group, model) => {
         if (lock) return
+        const route = routeKey(group.id, model.id)
         // Capture the intent (include vs exclude) from the writer's live optimistic
         // state, so the action is absolute. Rapid double-clicks still alternate
         // (the first dispatch updates the live state synchronously), and replaying
@@ -2935,30 +2343,7 @@ window.__ModuleLoader__.load({
         const live = writer.getState().desired !== null
           ? writer.getState().desired
           : entriesOf(form.getSnapshot())
-        const liveMix = mixOfEntries(live, sessionId)
-        if (typeof variantKey === 'string' && variantKey !== '') {
-          // A routed row represents the whole model variant: unticking removes
-          // every provider entry of that variant, ticking adds the row's route.
-          const matches = liveMix.filter(item => variantKeyOfRoute(groups, item.provider, item.model) === variantKey)
-          if (matches.length > 0) {
-            writer.dispatch(entries => {
-              let next = entries
-              for (const item of matches) {
-                next = withModel(next, sessionId, { provider: item.provider, model: item.model, effort: '' }, false)
-              }
-              return next
-            })
-          } else {
-            writer.dispatch(entries => withModel(entries, sessionId, {
-              provider: group.id,
-              model: model.id,
-              effort: '',
-            }, true))
-          }
-          return
-        }
-        const route = routeKey(group.id, model.id)
-        const on = liveMix.some(item => routeKey(item.provider, item.model) === route)
+        const on = mixOfEntries(live, sessionId).some(item => routeKey(item.provider, item.model) === route)
         writer.dispatch(entries => withModel(entries, sessionId, {
           provider: group.id,
           model: model.id,
@@ -3043,39 +2428,16 @@ window.__ModuleLoader__.load({
             isChief ? h('span', { className: 'mcChief' }, t('chiefBadge')) : null))
       }
 
-      /** The actual route a family-view row stands for (a ticked provider for a routed variant). */
-      const choiceRouteOf = choice => {
-        if (choice === null || choice === undefined || typeof choice !== 'object') return null
-        const variantKey = typeof choice.variantKey === 'string' ? choice.variantKey : ''
-        if (choice.routed === true && variantKey !== '') {
-          const matched = mix.find(item => variantKeyOfRoute(groups, item.provider, item.model) === variantKey)
-          if (matched !== undefined) {
-            const group = groups.find(candidate => candidate !== null && candidate !== undefined && candidate.id === matched.provider)
-            const model = group === undefined ? undefined : modelsOf(group).find(candidate => candidate !== null && candidate !== undefined && candidate.id === matched.model)
-            if (group !== undefined && model !== undefined) return { group, model, variantKey }
-          }
-          return { group: choice.group, model: choice.model, variantKey }
-        }
-        return { group: choice.group, model: choice.model, variantKey: '' }
-      }
-
-      const renderModel = (group, model, displayName, rowBalance, variantKey) => {
+      const renderModel = (group, model, displayName, rowBalance) => {
         const route = routeKey(group.id, model.id)
-        const tagged = typeof variantKey === 'string' && variantKey !== ''
-          ? mix.filter(item => variantKeyOfRoute(groups, item.provider, item.model) === variantKey)
-          : undefined
-        const picked = tagged !== undefined
-          ? (tagged.find(item => routeKey(item.provider, item.model) === route) ?? tagged[0])
-          : mix.find(item => routeKey(item.provider, item.model) === route)
+        const picked = mix.find(item => routeKey(item.provider, item.model) === route)
         const name = typeof displayName === 'string' && displayName !== '' ? displayName : modelName(model)
         const stops = effortStops(group, model.id)
         const fallbackEffort = defaultEffortOf(group, model.id)
         const stopIndex = currentStopIndex(stops, picked === undefined ? '' : picked.effort, fallbackEffort)
         const activeId = stops[stopIndex] === undefined ? '' : stops[stopIndex].id
         const levelName = stops[stopIndex] === undefined ? '' : stops[stopIndex].name
-        const isChief = chief !== undefined && (tagged !== undefined
-          ? variantKeyOfRoute(groups, chief.provider, chief.model) === variantKey
-          : routeKey(chief.provider, chief.model) === route)
+        const isChief = chief !== undefined && routeKey(chief.provider, chief.model) === route
         const multiStop = stops.length > 1
         const idText = typeof model.id === 'string' && model.id !== '' ? model.id : name
         // Readable, actionable row copy: a ticked row names its current effort, and
@@ -3134,7 +2496,7 @@ window.__ModuleLoader__.load({
               } catch {
                 // Focus parking is best-effort; toggling still happens.
               }
-              toggle(group, model, variantKey)
+              toggle(group, model)
             },
             onKeyDown: onRowKeyDown,
           },
@@ -3248,17 +2610,12 @@ window.__ModuleLoader__.load({
           },
             h('div', { className: 'mcGroup' },
               h('span', { className: 'mcGroupName', title: entry.family }, entry.family)),
-            entry.choices.map(choice => {
-              const resolved = choiceRouteOf(choice)
-              if (resolved === null || resolved.group === undefined || resolved.model === undefined) return null
-              return renderModel(
-                resolved.group,
-                resolved.model,
-                choice.display,
-                groupBalanceText(resolved.group, balanceState),
-                resolved.variantKey,
-              )
-            })))
+            entry.choices.map(choice => renderModel(
+              choice.group,
+              choice.model,
+              choice.display,
+              groupBalanceText(choice.group, balanceState),
+            ))))
           : filteredGroups.map(group => {
             const balanceText = groupBalanceText(group, balanceState)
             return h('div', { key: group.id, className: 'mcGroupBlock' },
@@ -3339,19 +2696,6 @@ window.__ModuleLoader__.load({
         groupBalanceText,
         InlineEffortHost,
         EffortSelect,
-        officialModelName,
-        variantKeyOfName,
-        describeVariant,
-        variantRows,
-        filterHiddenGroups,
-        variantKeyOfRoute,
-        hiddenSetOf,
-        readHiddenModels,
-        normalizeRoutes,
-        effectiveOrder,
-        reorderRoute,
-        writeRouting,
-        RoutingSettingsPage,
       },
       apply(ctx) {
         const t = ctx.locale.bind(NS)
@@ -3407,48 +2751,6 @@ window.__ModuleLoader__.load({
         // and we register the same panel there. Without this the mixed-model
         // roster/sliders vanish while the family picker is active.
         registerPanel('dsh-model-family-picker.options')
-
-        // Adaptive routing settings page: arrange provider order per model
-        // variant in Settings → Model routing.
-        try {
-          ctx.slots.inject('settings.section', () => ctx.slots.register({
-            name: 'settings.section',
-            id: 'model-crew-routing',
-            order: 36,
-            label: () => t('routingTitle'),
-            inject: () => ({
-              t,
-              form,
-              remote: ctx.remote,
-              locale: ctx.locale,
-              accountFace,
-            }),
-          }, RoutingSettingsPage))
-        } catch {
-          // No settings shell in this composition.
-        }
-
-        // Keep the family picker's routing config cache in sync: it reads the
-        // live config form snapshot through this global whenever the picker
-        // renders or a routing change is announced.
-        try {
-          if (typeof window !== 'undefined' && window !== null) {
-            const bridge = () => {
-              try { return form.getSnapshot() } catch { return undefined }
-            }
-            window.__dshModelCrewRoutingConfig = bridge
-            if (typeof ctx.effect === 'function') {
-              ctx.effect(() => () => {
-                if (window.__dshModelCrewRoutingConfig === bridge) {
-                  try { delete window.__dshModelCrewRoutingConfig } catch { /* already gone */ }
-                }
-              }, 'model-crew: routing bridge')
-            }
-            announceRoutingChanged()
-          }
-        } catch {
-          // A global bridge is best-effort.
-        }
       },
     }
   },

@@ -75,7 +75,7 @@ check('family picker places the mixed route in its own bottom family and shows a
   expectMatch(picker, /choice\?\.selection\?\.provider === MODEL_CREW_PROVIDER\) return `混合模型`/, 'mixed route is not assigned its own 混合模型 family')
   expectMatch(picker, /\[`DeepSeek`,`Claude`,`GPT`,`Gemini`,`MiniMax`,`GLM`,`Kimi`,`Qwen`,`其他`,`混合模型`\]/, '混合模型 family is not ordered last')
   expectMatch(picker, /if \(id === MODEL_CREW_PROVIDER\) return ``/, 'mixed route still gets a provider suffix')
-  expectMatch(picker, /if \(choice\.selection\.provider === MODEL_CREW_PROVIDER\) return officialModelName\(choice\.selection\?\.model, choice\.model\?\.name\)/, 'trigger label is not reduced to 混合模型')
+  expectMatch(picker, /if \(choice\.selection\.provider === MODEL_CREW_PROVIDER\) return normalizeModelDisplayName\(choice\.model\.name\)/, 'trigger label is not reduced to 混合模型')
 })
 
 check('family picker keyboard focus walks plugin rows (switch/menuitem) and activates them with Tab', () => {
@@ -88,22 +88,10 @@ check('family picker publishes the ordering API consumed by the mixed-model pane
   expectMatch(picker, /const FAMILY_ORDER = \[`DeepSeek`,`Claude`,`GPT`,`Gemini`,`MiniMax`,`GLM`,`Kimi`,`Qwen`,`其他`,`混合模型`\]/, 'FAMILY_ORDER must stay a single source of truth')
   expectMatch(picker, /function familiesOf\(choices\)/, 'missing familiesOf helper')
   expectMatch(picker, /function orderGroups\(rawGroups\)/, 'missing orderGroups API')
-  expectMatch(picker, /const groups = visibleGroups\(rawGroups, hiddenSet\)[\s\S]{0,400}collapseChoices\(modelChoices\(groups\), routing\)/, 'orderGroups must order the visible collapsed model choices')
+  expectMatch(picker, /familiesOf\(modelChoices\(rawGroups\)\)/, 'orderGroups must order the real model choices')
   expectMatch(picker, /const api = \{ version: 1, orderGroups \}/, 'API object shape changed')
   expectMatch(picker, /window\.__dshModelFamilyPicker = api/, 'API is not published on window')
   expectMatch(picker, /delete window\.__dshModelFamilyPicker/, 'API is not removed when the plugin is disposed')
-})
-
-check('family picker collapses provider duplicates into model-variant rows when adaptive routing is on', () => {
-  expectMatch(picker, /function routingConfigOf\(snapshot\)/, 'missing routing config reader')
-  expectMatch(picker, /function collapseChoices\(choices, routing\)/, 'missing variant collapse helper')
-  expectMatch(picker, /function variantKeyOfName\(name\)/, 'missing variant key helper')
-  expectMatch(picker, /dsh-model-crew-routing-changed/, 'picker does not listen for routing settings changes')
-  expectMatch(picker, /globalThis\.__dshModelCrewRoutingConfig|props\.routingConfig/, 'routing config is not read from the crew plugin bridge')
-  expectMatch(picker, /choice\.routed === true\) return choice\.display/, 'trigger label is not reduced to the model variant name')
-  expectMatch(picker, /function choiceCarries\(choice, selection, routing\)/, 'routed rows do not match the current selection by variant')
-  expectMatch(picker, /function choiceForSelection\(choices, selection, routing\)/, 'routed rows do not resolve the current selection')
-  expectMatch(picker, /function visibleGroups\(rawGroups, hiddenSet\)/, 'orderGroups does not respect hidden models')
 })
 
 check('mixed-model panel follows the family-picker API and shows balances on the synced rows', () => {
@@ -120,12 +108,6 @@ check('dsh-model-crew registers the same panel in the shipped and family-picker 
   expectMatch(crew, /registerPanel\('dsh-model-family-picker\.options'\)/, 'missing family-picker options slot registration')
   expectMatch(crew, /ctx\.slots\.register\(\{\s*name,\s*id: 'model-crew',/, 'panel registration must keep id model-crew')
   expectMatch(crew, /order: 100,/, 'panel registration must keep order 100')
-})
-
-check('selecting the mixed route keeps the menu open and returns to the roster panel', () => {
-  expectMatch(picker, /const isCrewSelection = \(selection\) =>/, 'missing mixed-selection detector')
-  expectMatch(picker, /if \(isCrewSelection\(selection\)\) \{ showCrewPanel\(\); return \}/, 'selecting the mixed route must return to the roster panel instead of closing')
-  expectMatch(picker, /const showCrewPanel = React\.useCallback\(\(\) => \{[\s\S]*?setPane\(`root`\)/, 'showCrewPanel must return to the root menu')
 })
 
 check('family picker integration has no debug logging and keeps the model-crew special case local', () => {
