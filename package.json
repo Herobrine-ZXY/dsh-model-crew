@@ -2,7 +2,7 @@
   "name": "dsh-model-crew",
   "version": "2.1.0",
   "private": true,
-  "description": "A selectable mixed-model route plus a per-conversation crew roster for the composer model menu: pick the 混合模型 row in the 混合模型 (Model crew) group — the provider group and its selectable row share the name, and the trigger then shows 混合模型 — tick models with a whole-row left-click, and the highest-priority ticked model becomes the chief that runs each request; the other ticked models are reached through the crew_list, crew_ask and crew_spawn tools. Each ticked model gets its own real reasoning-effort slider (dsh-codex-effort-slider), and the roster saves per conversation in this profile's settings.",
+  "description": "Per-conversation mixed-model orchestration: choose models and reasoning effort, let the highest-priority chief run the main request, and delegate work through crew_list, crew_ask, and crew_spawn. Prompts use selected providers' capabilities, balances, and model prices to guide model choice.",
   "type": "module",
   "main": "./index.js",
   "icon": "./icon.svg",
