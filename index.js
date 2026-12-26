@@ -1070,7 +1070,7 @@ export function pickChief(mix) {
  * @param {ReturnType<typeof mixOf>} mix - this conversation's ticked models.
  * @returns {string} the roster block shared by the prompt section and crew_list.
  */
-export function rosterText(mix) {
+export function rosterText(mix, finance) {
   const chief = pickChief(mix)
   const ranked = mix
     .map((target, index) => ({ target, index, profile: profileOf(target.model) }))
@@ -1087,6 +1087,7 @@ export function rosterText(mix) {
     const weak = weaknessesOf(entry.profile).join('、')
     return `- ${entry.target.model} → ${routeOf(entry.target)} | ${role}`
       + ` | 强项：${strong}` + (weak === '' ? '' : ` | 弱项：${weak}`)
+      + (finance === undefined ? '' : financeSuffixOf(entry.target, finance))
   })
   lines.push('能力路由（按维度选当前名单里最强的一个）：')
   for (const dimension of CAPABILITY_DIMENSIONS) {
@@ -1094,6 +1095,300 @@ export function rosterText(mix) {
     lines.push(`- ${dimension} → ${best === undefined ? '当前名单无合适模型' : best.model}`)
   }
   return lines.join('\n')
+}
+
+/**
+ * Format a model's live balance and price as prompt-friendly text.
+ * Data is a cached snapshot from the optional balance/pricing routes; missing
+ * providers are reported as unavailable instead of being guessed.
+ */
+function financeSuffixOf(target, finance) {
+  const provider = typeof target?.provider === 'string' ? target.provider : ''
+  const balance = finance?.balances !== null && finance?.balances !== undefined
+    && typeof finance.balances === 'object'
+    ? finance.balances[provider]
+    : undefined
+  const price = priceTextOf(target?.model, finance?.pricing)
+  const balanceText = balance === undefined || balance === null || balance === '' ? '' : String(balance)
+  if (balanceText === '' && price === '') return ''
+  return ` | 余额：${balanceText === '' ? '暂不可用' : balanceText}`
+    + ` | 价格：${price === '' ? '暂不可用' : price}`
+}
+
+function formatMoney(value, currency) {
+  const amount = Number(value)
+  if (!Number.isFinite(amount)) return undefined
+  const sym = currency === 'CNY' ? '¥' : currency === 'USD' ? '$' : `${currency ?? ''} `
+  return `${sym}${amount.toFixed(2)}`
+}
+
+function formatBalanceEntry(id, entry) {
+  if (entry === null || entry === undefined || typeof entry !== 'object' || entry.status !== 'ok') return undefined
+  if (id === 'openai-codex') {
+    const primary = Number(entry.primaryRemaining)
+    if (Number.isFinite(primary)) return `~${Number.isInteger(primary) ? primary : primary.toFixed(1)}%`
+    const match = /^5h:\s*([0-9.]+)%/.exec(typeof entry.text === 'string' ? entry.text : '')
+    if (match !== null) return `~${match[1]}%`
+  }
+  const amount = Number(entry.amount)
+  if (!Number.isFinite(amount)) return typeof entry.text === 'string' && entry.text !== '' ? entry.text : undefined
+  const currency = typeof entry.currency === 'string' && entry.currency !== '' ? entry.currency : 'CNY'
+  if (currency === 'CREDITS') return `${Number.isInteger(amount) ? amount : amount.toFixed(2)} 积分`
+  if (currency === 'USD') {
+    const rate = Number(entry.usdCnyRate)
+    if (Number.isFinite(rate) && rate > 0) {
+      const cny = formatMoney(amount * rate, 'CNY')
+      if (cny !== undefined) return cny
+    }
+  }
+  return formatMoney(amount, currency) ?? (typeof entry.text === 'string' ? entry.text : undefined)
+}
+
+function priceTextOf(modelId, pricing) {
+  const id = typeof modelId === 'string' ? modelId.toLowerCase() : ''
+  const entry = id === '' ? undefined : pricing?.byId?.get(id)
+  if (entry === undefined || entry === null) return ''
+  const currency = pricing.currency
+  const money = value => {
+    const n = Number(value)
+    return Number.isFinite(n) ? `${currency === 'CNY' ? '¥' : currency === 'USD' ? '$' : `${currency ?? ''} `}${n}` : String(value)
+  }
+  const pieces = []
+  if (entry.input !== undefined) pieces.push(`输入 ${money(entry.input)}`)
+  if (entry.cacheRead !== undefined) pieces.push(`缓存 ${money(entry.cacheRead)}`)
+  if (entry.output !== undefined) pieces.push(`输出 ${money(entry.output)}`)
+  const unit = `${currency === 'CNY' ? '¥' : currency === 'USD' ? '$' : currency ?? ''}/百万 token`
+  return pieces.length === 0 ? '' : `${pieces.join(' / ')}（${unit}${entry.variable === true ? '，随档位或时段变化' : ''}）`
+}
+
+const FINANCE_TTL_MS = 60000
+const PRICING_TTL_MS = 5 * 60 * 1000
+const PRICING_FAIL_TTL_MS = 30000
+const financeSnapshots = new WeakMap()
+const pricingSnapshots = new WeakMap()
+
+function financeStoreFor(ctx) {
+  let store = financeSnapshots.get(ctx)
+  if (store === undefined) {
+    store = new Map()
+    financeSnapshots.set(ctx, store)
+  }
+  return store
+}
+
+function pricingStoreFor(ctx) {
+  let store = pricingSnapshots.get(ctx)
+  if (store === undefined) {
+    store = { at: 0, data: undefined, pending: null }
+    pricingSnapshots.set(ctx, store)
+  }
+  return store
+}
+
+function providersOfMix(mix) {
+  return [...new Set((Array.isArray(mix) ? mix : [])
+    .map(target => typeof target?.provider === 'string' ? target.provider : '')
+    .filter(provider => provider !== '' && provider !== PSEUDO_PROVIDER))]
+}
+
+function financeKeyOf(providers) {
+  return [...new Set(providers)].sort().join('\u0000')
+}
+
+/** Call an optional local Host route through the trusted in-process peer. */
+async function internalJson(ctx, pathname) {
+  try {
+    const connection = typeof ctx.get === 'function' ? ctx.get('connection') : undefined
+    if (connection === undefined || connection === null
+      || typeof connection.createSharedFetchHandler !== 'function'
+      || connection.browserPeer === undefined || connection.browserPeer === null) return undefined
+    const handler = connection.createSharedFetchHandler('/api')
+    if (handler === undefined || handler === null || typeof handler.fetch !== 'function') return undefined
+    const request = new Request(`http://dsh.local${pathname}`, { headers: { accept: 'application/json' } })
+    const response = await handler.fetch(request, connection.browserPeer)
+    if (response === undefined || response === null || response.ok !== true) return undefined
+    return await response.json()
+  } catch {
+    return undefined
+  }
+}
+
+async function readAccountBalance(ctx) {
+  try {
+    const account = typeof ctx.get === 'function' ? ctx.get('deepseekAccount') : undefined
+    if (account === undefined || account === null || typeof account.getBalance !== 'function') return undefined
+    const raw = await account.getBalance({
+      version: '1',
+      locale: 'zh-CN',
+      timezoneOffsetSeconds: -new Date().getTimezoneOffset() * 60,
+    })
+    const payload = raw !== null && typeof raw === 'object' && raw.ok === true && raw.value !== undefined
+      ? raw.value
+      : raw
+    if (payload === null || payload === undefined || typeof payload !== 'object' || payload.status !== 'ready') return undefined
+    const wallets = Array.isArray(payload.value) ? payload.value : []
+    const texts = []
+    for (const wallet of wallets) {
+      if (wallet === null || wallet === undefined || typeof wallet !== 'object') continue
+      const text = formatMoney(wallet.balance, wallet.currency)
+      if (text !== undefined) texts.push(text)
+    }
+    return texts.length === 0 ? undefined : texts.join(' / ')
+  } catch {
+    return undefined
+  }
+}
+
+function tokensAnywhereBalanceText(body) {
+  const state = body !== null && typeof body === 'object' ? body.state : undefined
+  const balance = state !== null && typeof state === 'object' ? state.balance : undefined
+  const amount = Number(balance?.available)
+  if (!Number.isFinite(amount)) return undefined
+  const money = state?.money !== null && typeof state?.money === 'object' ? state.money : {}
+  const currency = typeof money.currency === 'string' && money.currency !== '' ? money.currency : 'USD'
+  if (currency === 'USD') {
+    const rate = Number(money.cnyRate)
+    if (Number.isFinite(rate) && rate > 0) {
+      const cny = formatMoney(amount * rate, 'CNY')
+      if (cny !== undefined) return cny
+    }
+  }
+  return formatMoney(amount, currency)
+}
+
+async function readTokensAnywhereBalance(ctx) {
+  const body = await internalJson(ctx, '/api/tokens-anywhere/state')
+  return tokensAnywhereBalanceText(body)
+}
+
+async function readProviderBalances(ctx, providers) {
+  if (providers.length === 0) return {}
+  const route = `/api/dsh-account-balance-rows/balances?providers=${encodeURIComponent(providers.join(','))}`
+  const body = await internalJson(ctx, route)
+  const balances = body !== null && typeof body === 'object' && body.balances !== null
+    && typeof body.balances === 'object' ? body.balances : {}
+  const result = {}
+  for (const id of providers) {
+    const text = formatBalanceEntry(id, balances[id])
+    if (text !== undefined) result[id] = text
+  }
+  return result
+}
+
+function readPricing(ctx) {
+  const snapshot = pricingStoreFor(ctx)
+  const now = Date.now()
+  if (snapshot.at !== 0
+    && now - snapshot.at < (snapshot.data === undefined ? PRICING_FAIL_TTL_MS : PRICING_TTL_MS)) {
+    return Promise.resolve(snapshot.data)
+  }
+  if (snapshot.pending !== null) return snapshot.pending
+  const pending = internalJson(ctx, '/api/tokens-anywhere/pricing')
+    .then((body) => {
+      if (body === null || body === undefined || typeof body !== 'object' || !Array.isArray(body.models)) {
+        return undefined
+      }
+      const byId = new Map()
+      for (const model of body.models) {
+        if (model === null || model === undefined || typeof model !== 'object' || typeof model.id !== 'string') continue
+        const key = model.id.toLowerCase()
+        if (!byId.has(key)) byId.set(key, model)
+      }
+      return {
+        currency: typeof body.currency === 'string' && body.currency !== '' ? body.currency : 'USD',
+        byId,
+      }
+    })
+    .catch(() => undefined)
+    .then((data) => {
+      snapshot.at = Date.now()
+      snapshot.data = data
+      snapshot.pending = null
+      return data
+    })
+  snapshot.pending = pending
+  return pending
+}
+
+async function readFinance(ctx, providers) {
+  const selected = [...new Set(providers)]
+  const special = new Set()
+  const relayIds = []
+  let wantsAccount = false
+  let wantsTokensAnywhere = false
+  for (const id of selected) {
+    if (id === 'deepseek-account') { wantsAccount = true; special.add(id); continue }
+    if (id === 'tokens-anywhere' || id.startsWith('tokens-anywhere-')) {
+      wantsTokensAnywhere = true
+      special.add(id)
+      continue
+    }
+    relayIds.push(id)
+  }
+  const [relay, account, tokensAnywhere, pricing] = await Promise.all([
+    readProviderBalances(ctx, relayIds),
+    wantsAccount ? readAccountBalance(ctx) : Promise.resolve(undefined),
+    wantsTokensAnywhere ? readTokensAnywhereBalance(ctx) : Promise.resolve(undefined),
+    readPricing(ctx),
+  ])
+  const balances = { ...relay }
+  if (wantsAccount && account !== undefined) balances['deepseek-account'] = account
+  if (wantsTokensAnywhere && tokensAnywhere !== undefined) {
+    for (const id of special) {
+      if (id === 'tokens-anywhere' || id.startsWith('tokens-anywhere-')) balances[id] = tokensAnywhere
+    }
+  }
+  return { balances, pricing }
+}
+
+/** Fetch and cache balance/price data for exactly the providers in one mix. */
+function ensureFinance(ctx, mix) {
+  const providers = providersOfMix(mix)
+  if (providers.length === 0) return Promise.resolve(undefined)
+  const key = financeKeyOf(providers)
+  const store = financeStoreFor(ctx)
+  const hit = store.get(key)
+  if (hit !== undefined && Date.now() - hit.at < FINANCE_TTL_MS) return Promise.resolve(hit.data)
+  if (hit?.pending !== undefined && hit.pending !== null) return hit.pending
+  const pending = readFinance(ctx, providers)
+    .then((data) => {
+      store.set(key, { at: Date.now(), data })
+      return data
+    })
+    .catch(() => hit?.data)
+    .finally(() => {
+      const latest = store.get(key)
+      if (latest?.pending === pending) store.set(key, { at: latest.at, data: latest.data })
+    })
+  store.set(key, { at: hit?.at ?? 0, data: hit?.data, pending })
+  return pending
+}
+
+/** Sync snapshot for prompt assembly; refreshing starts in the background when stale. */
+function financeForMix(ctx, mix) {
+  const providers = providersOfMix(mix)
+  if (providers.length === 0) return undefined
+  const key = financeKeyOf(providers)
+  const hit = financeStoreFor(ctx).get(key)
+  if (hit === undefined || Date.now() - hit.at >= FINANCE_TTL_MS) {
+    void ensureFinance(ctx, mix).catch(() => undefined)
+  }
+  return hit?.data
+}
+
+/** Warm each configured session's finance cache before the next prompt step. */
+function warmFinances(ctx, config) {
+  try {
+    const sessions = unwrap(config?.sessions)
+    if (!Array.isArray(sessions)) return
+    for (const entry of sessions) {
+      if (entry === null || typeof entry !== 'object' || typeof entry.sessionId !== 'string') continue
+      const mix = mixOf(config, entry.sessionId)
+      if (mix.length > 0) void ensureFinance(ctx, mix).catch(() => undefined)
+    }
+  } catch {
+    // Financial hints are best-effort and must never prevent plugin startup.
+  }
 }
 
 /** Tool definitions, registered once per plugin fiber. */
@@ -1120,7 +1415,9 @@ function buildTools(ctx, config) {
         const chief = pickChief(mix)
         const current = currentRouteOf(exec.agent)
         const currentNote = current === undefined ? '' : `；当前主模型：${displayRouteOf(current)}`
-        return `本会话混合名单（${mix.length} 个模型；总理：${chief.model}${currentNote}）：\n${rosterText(mix)}`
+        const finance = await ensureFinance(ctx, mix).catch(() => undefined)
+        return `本会话混合名单（${mix.length} 个模型；总理：${chief.model}${currentNote}）：\n${rosterText(mix, finance)}`
+          + (finance === undefined ? '\n余额/价格暂不可用；只会从上面的已勾选模型中选择。' : '\n余额与价格为当前快照，可能滞后；选择具体模型时先满足能力要求，再优先余额充足且价格较低的成员。')
       },
     },
     {
@@ -1359,6 +1656,8 @@ export function apply(ctx, config = {}) {
       if (mix.length === 0) return ''
       const chief = pickChief(mix)
       const current = currentRouteOf(agent)
+      const finance = financeForMix(ctx, mix)
+      const providers = providersOfMix(mix)
       const priorityHint = 'Gemini → Grok → DeepSeek Pro → DeepSeek Flash → 其他'
       const lead = isMixedSelection(current)
         ? 'Model Crew — 这是一场多模型协作。用户在模型下拉的「混合模型」分组里勾选了下面这些模型；'
@@ -1373,15 +1672,21 @@ export function apply(ctx, config = {}) {
             + `名单里的总理是 ${chief.model}（当会话切回混合路由时由它执行主请求）。`
             + '你可以用 `crew_ask` / `crew_spawn` 把适合的子任务交给名单里的模型，但本次主回复由当前主模型完成。\n'
       return lead
-        + `${rosterText(mix)}\n`
+        + `已勾选的提供商：${providers.join('、')}。分派与调用只能使用这些提供商和下面名单内的模型。\n`
+        + `${rosterText(mix, finance)}\n`
         + '工作方式：\n'
         + '1) 拆解：把用户需求拆成可独立执行的任务；\n'
         + '2) 分派：按上面的能力表把每块交给最合适的模型，能并行的就在同一条消息里并行发起多个 `crew_spawn`；\n'
         + '3) 收口：子代理完成后会向你汇报，你校核、合并，再统一用流式回复用户；\n'
         + '4) 一句话能答完的简单请求不要为了分派而分派；名单里只有一个模型时，除确实需要并行或第二意见外，直接自己完成。\n'
         + '重活（架构、复杂推理、代码实现与评审）给最强的；轻活（摘要、提取、翻译、批量小任务）给最快的。'
+        + '在满足能力要求的基础上，结合上面各成员的余额与价格选择具体模型：首选能胜任且余额充足、价格较低的模型；'
+        + '高成本模型只用于确实需要其优势的任务；余额低、额度受限或不可用时，改用名单内仍能胜任且更便宜的模型，'
+        + '不要为了省钱牺牲正确性，也不要调用未勾选提供商或名单外的模型。'
+        + '余额和价格为快照、可能滞后；需要最新数据时先调用 `crew_list`。'
         + '需要一次性答案用 `crew_ask`，需要动手或多步用 `crew_spawn`。汇报时说明哪个模型做了哪部分。'
         + '名单外的模型不可用；名单变化后用 `crew_list` 重读。'
     },
   }), 'model-crew: prompt section')
+  warmFinances(ctx, config)
 }

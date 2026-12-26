@@ -3300,6 +3300,70 @@ await checkAsync('crew_list reads the session id from session.header when sessio
   assert.ok(text.includes('deepseek-v4-pro'))
 })
 
+await checkAsync('prompt and crew_list inject balances and prices for selected providers only', async () => {
+  const models = [
+    picked('deepseek-account', 'deepseek-v4-pro'),
+    picked('cephalon', 'kimi-k3.1-pro'),
+    picked('tokens-anywhere-deepseek', 'deepseek-flash'),
+  ]
+  const routes = {
+    '/api/dsh-account-balance-rows/balances': {
+      balances: {
+        cephalon: { status: 'ok', amount: 0.32, currency: 'CNY' },
+        google: { status: 'ok', amount: 99, currency: 'CNY' },
+      },
+    },
+    '/api/tokens-anywhere/state': {
+      state: { balance: { available: 0.04 }, money: { currency: 'USD', cnyRate: 8 } },
+    },
+    '/api/tokens-anywhere/pricing': {
+      currency: 'CNY',
+      models: [
+        { id: 'deepseek-v4-pro', input: 4.5, cacheRead: 0.15, output: 13.5, variable: true },
+        { id: 'deepseek-flash', input: 1, cacheRead: 0.02, output: 4 },
+        { id: 'unselected-model', input: 0.01, output: 0.01 },
+      ],
+    },
+  }
+  const connection = {
+    browserPeer: { principal: { kind: 'owner' } },
+    createSharedFetchHandler() {
+      return {
+        async fetch(request) {
+          const path = new URL(request.url).pathname
+          return new Response(JSON.stringify(routes[path] ?? {}), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          })
+        },
+      }
+    },
+  }
+  const deepseekAccount = {
+    async getBalance() {
+      return { status: 'ready', value: [{ currency: 'CNY', balance: '5.02' }], bonusWallets: [] }
+    },
+  }
+  const state = setup({ config: mixConfig('s1', models), services: { connection, deepseekAccount } })
+  const list = await state.list.execute({}, execAt('s1'))
+  assert.ok(list.includes('deepseek-account/deepseek-v4-pro') && list.includes('余额：¥5.02'))
+  assert.ok(list.includes('cephalon/kimi-k3.1-pro') && list.includes('余额：¥0.32'))
+  assert.ok(list.includes('tokens-anywhere-deepseek/deepseek-flash') && list.includes('余额：¥0.32'))
+  assert.ok(list.includes('输入 ¥4.5 / 缓存 ¥0.15 / 输出 ¥13.5'))
+  assert.ok(list.includes('输入 ¥1 / 缓存 ¥0.02 / 输出 ¥4'))
+  assert.equal(list.includes('unselected-model'), false)
+  assert.equal(list.includes('¥99.00'), false)
+  const mixedAgent = {
+    session: { id: 's1', header: { origin: 'user' } },
+    model: { current: () => ({ provider: PSEUDO_PROVIDER, model: PSEUDO_MODEL }) },
+  }
+  const prompt = state.sections[0].text({ agent: mixedAgent, scope: 'root' })
+  assert.ok(prompt.includes('已勾选的提供商：deepseek-account、cephalon、tokens-anywhere-deepseek'))
+  assert.ok(prompt.includes('余额：¥5.02'))
+  assert.ok(prompt.includes('结合上面各成员的余额与价格选择具体模型'))
+  assert.ok(prompt.includes('需要最新数据时先调用 `crew_list`'))
+})
+
 // ── 12. apply, LLM lifecycle and effects ───────────────────────────────────
 
 const effectLabels = state => state.calls.effects.map(entry => entry.label)
