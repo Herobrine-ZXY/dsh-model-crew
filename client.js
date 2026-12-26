@@ -89,6 +89,10 @@ window.__ModuleLoader__.load({
     const MIXED_MODEL = 'mixed'
     /** The DeepSeek account provider; its balance comes from the account service. */
     const DEEPSEEK_ACCOUNT = 'deepseek-account'
+    /** Providers whose balance row the account settings page hides on purpose. */
+    const HIDDEN_BALANCE_PROVIDERS = new Set(['github-copilot'])
+    /** Tokens Anywhere registers one provider per model family; all share one wallet. */
+    const TOKENS_ANYWHERE_PREFIX = 'tokens-anywhere'
     /** Search box appears once the catalog holds more models than this. */
     const SEARCH_THRESHOLD = 8
     /** Obvious non-chat model ids (embeddings, rerankers, audio, moderation) shown nowhere. */
@@ -187,7 +191,7 @@ window.__ModuleLoader__.load({
       gemini: 'Google',
       qwen: 'Qwen',
       grok: 'Grok',
-      xai: 'Grok',
+      xai: 'xAI',
       kimi: 'Kimi',
       moonshot: 'Kimi',
       glm: 'GLM',
@@ -533,13 +537,68 @@ window.__ModuleLoader__.load({
       return rawName
     }
 
-    /** "¥9.53" / "$0.00" for one relay balance entry, or '' when unavailable. */
-    function balanceTextOf(entry) {
+    /** True for the synthetic `tokens-anywhere` row and every `tokens-anywhere-*` variant. */
+    function isTokensAnywhereProvider(id) {
+      return typeof id === 'string'
+        && (id === TOKENS_ANYWHERE_PREFIX || id.startsWith(`${TOKENS_ANYWHERE_PREFIX}-`))
+    }
+
+    /** "1,234.56"-style grouping, mirroring the account balance rows page. */
+    function addCommas(value) {
+      const parts = String(value).split('.')
+      const integer = parts[0].replace(/^0+(?=\d)/, '')
+      const grouped = integer.replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+      return parts.length > 1 ? `${grouped}.${parts[1]}` : grouped
+    }
+
+    /**
+     * Money text with the account rows page's rules: `¥`, `$` or the currency code;
+     * positive amounts truncate to cents, sub-cent positives read `<¥0.01`, and a
+     * negative amount never shrinks below one cent.
+     */
+    function formatBalance(amount, symbol) {
+      const value = Number(amount)
+      if (!Number.isFinite(value)) return ''
+      if (value === 0) return `${symbol}0.00`
+      if (value < 0) {
+        const abs = Math.abs(value)
+        return `-${symbol}${abs < 0.01 ? '0.01' : addCommas(abs.toFixed(2))}`
+      }
+      if (value < 0.01) return `<${symbol}0.01`
+      const fixed = value.toFixed(6)
+      const dot = fixed.indexOf('.')
+      const integer = dot === -1 ? fixed : fixed.slice(0, dot)
+      const fraction = (dot === -1 ? '' : fixed.slice(dot + 1)).slice(0, 2).padEnd(2, '0')
+      return `${symbol}${addCommas(`${integer}.${fraction}`)}`
+    }
+
+    /** Credits keep integers; fractional credit balances keep at most two decimals. */
+    function formatCredits(amount) {
+      const value = Number(amount)
+      if (!Number.isFinite(value)) return String(amount)
+      return Number.isInteger(value) ? String(value) : String(Math.round(value * 100) / 100)
+    }
+
+    /**
+     * "¥9.53" / "$0.04 ≈ ¥0.32" / "<¥0.01" for one relay balance entry, or ''
+     * when unavailable. Provider `text` (e.g. "无限") wins over the amount, and
+     * `usdCnyRate` (from the Tokens Anywhere state) converts USD amounts.
+     */
+    function balanceTextOf(entry, usdCnyRate) {
       if (entry === undefined || entry === null || typeof entry !== 'object' || entry.status !== 'ok') return ''
       const amount = typeof entry.amount === 'number' ? entry.amount : Number(entry.amount)
       if (!Number.isFinite(amount)) return ''
-      const symbol = entry.currency === 'CNY' ? '¥' : entry.currency === 'USD' ? '$' : ''
-      return `${symbol}${amount.toFixed(2)}`
+      if (typeof entry.text === 'string' && entry.text !== '') return entry.text
+      const currency = typeof entry.currency === 'string' && entry.currency !== '' ? entry.currency : 'CNY'
+      if (currency === 'CREDITS') return `${formatCredits(amount)} 积分`
+      const rate = Number.isFinite(entry.usdCnyRate) && entry.usdCnyRate > 0
+        ? entry.usdCnyRate
+        : (Number.isFinite(usdCnyRate) && usdCnyRate > 0 ? usdCnyRate : undefined)
+      if (currency === 'USD' && rate !== undefined) {
+        return formatBalance(amount * rate, '¥')
+      }
+      const symbol = currency === 'CNY' ? '¥' : currency === 'USD' ? '$' : `${currency} `
+      return formatBalance(amount, symbol)
     }
 
     /**
@@ -555,8 +614,7 @@ window.__ModuleLoader__.load({
       if (wallet === undefined) return null
       const amount = Number(wallet.balance)
       if (!Number.isFinite(amount)) return null
-      const symbol = wallet.currency === 'CNY' ? '¥' : wallet.currency === 'USD' ? '$' : ''
-      return `${symbol}${amount.toFixed(2)}`
+      return formatBalance(amount, wallet.currency === 'CNY' ? '¥' : '$')
     }
 
     /** Active UI language for account balance calls, preferring the injected locale. */
@@ -581,6 +639,29 @@ window.__ModuleLoader__.load({
       return 'zh-CN'
     }
 
+    /**
+     * The relay entry backing one provider group, or null. The account provider is
+     * handled separately; hidden providers (GitHub Copilot) never show a balance;
+     * every Tokens Anywhere variant reads the one shared Tokens Anywhere wallet.
+     */
+    function balanceEntryOf(group, balanceState) {
+      if (group === null || group === undefined || typeof group !== 'object') return null
+      const id = typeof group.id === 'string' ? group.id : ''
+      if (id === '' || id === DEEPSEEK_ACCOUNT || HIDDEN_BALANCE_PROVIDERS.has(id)) return null
+      if (isTokensAnywhereProvider(id)) {
+        return balanceState !== null && balanceState !== undefined
+          && balanceState.tokensAnywhere !== null && typeof balanceState.tokensAnywhere === 'object'
+          ? balanceState.tokensAnywhere
+          : null
+      }
+      const balances = balanceState !== null && balanceState !== undefined
+        && balanceState.balances !== null && typeof balanceState.balances === 'object'
+        ? balanceState.balances
+        : {}
+      const entry = balances[id]
+      return entry !== undefined && entry !== null && typeof entry === 'object' ? entry : null
+    }
+
     /** Balance caption for one group: account balance only for `deepseek-account`. */
     function groupBalanceText(group, balanceState) {
       if (group === null || group === undefined || typeof group !== 'object') return ''
@@ -589,11 +670,68 @@ window.__ModuleLoader__.load({
           ? balanceState.account
           : ''
       }
-      const balances = balanceState !== null && balanceState !== undefined
-        && balanceState.balances !== null && typeof balanceState.balances === 'object'
-        ? balanceState.balances
+      const rate = balanceState !== null && balanceState !== undefined && Number.isFinite(balanceState.usdCnyRate)
+        ? balanceState.usdCnyRate
+        : undefined
+      const entry = balanceEntryOf(group, balanceState)
+      if (group.id === 'openai-codex' && entry !== null && entry.status === 'ok') {
+        const primary = Number(entry.primaryRemaining)
+        if (Number.isFinite(primary)) return `~${Number.isInteger(primary) ? primary : primary.toFixed(1)}%`
+        const match = /^5h:\s*([0-9.]+)%/.exec(typeof entry.text === 'string' ? entry.text : '')
+        if (match !== null) return `~${match[1]}%`
+      }
+      return balanceTextOf(entry, rate)
+    }
+
+    /** Hover text for a group's balance (static placeholders, conversion details, …). */
+    function groupBalanceNote(group, balanceState) {
+      const entry = balanceEntryOf(group, balanceState)
+      return entry !== null && typeof entry.note === 'string' ? entry.note : ''
+    }
+
+    /** Compare two relay entries by value (a poll returns fresh objects every time). */
+    function sameBalanceEntry(left, right) {
+      if (left === right) return true
+      if (left === null || left === undefined || right === null || right === undefined) return false
+      if (typeof left !== 'object' || typeof right !== 'object') return false
+      return left.status === right.status
+        && left.amount === right.amount
+        && left.currency === right.currency
+        && left.usdCnyRate === right.usdCnyRate
+        && left.text === right.text
+        && left.note === right.note
+    }
+
+    /**
+     * Parse `api/tokens-anywhere/state` into the one shared Tokens Anywhere wallet.
+     * `undefined` means the answer was unreadable (keep the previous value);
+     * `{ entry: null }` is a readable state that simply carries no balance.
+     */
+    function tokensAnywhereStateOf(body) {
+      const state = body !== null && body !== undefined && typeof body === 'object'
+        && body.state !== null && body.state !== undefined && typeof body.state === 'object'
+        ? body.state
+        : null
+      if (state === null) return undefined
+      const money = state.money !== null && state.money !== undefined && typeof state.money === 'object'
+        ? state.money
         : {}
-      return balanceTextOf(balances[group.id])
+      const rate = Number(money.cnyRate)
+      const usdCnyRate = Number.isFinite(rate) && rate > 0 ? rate : undefined
+      const balance = state.balance
+      if (balance === null || balance === undefined || typeof balance !== 'object') {
+        return { entry: null, usdCnyRate: undefined }
+      }
+      const amount = Number(balance.available)
+      if (!Number.isFinite(amount)) return { entry: null, usdCnyRate: undefined }
+      const currency = typeof money.currency === 'string' && money.currency !== '' ? money.currency : 'USD'
+      const entry = {
+        status: 'ok',
+        amount,
+        currency,
+        ...(currency === 'USD' && usdCnyRate !== undefined ? { usdCnyRate } : {}),
+      }
+      return { entry, usdCnyRate }
     }
 
     // ---------------------------------------------------------------------------
@@ -744,7 +882,16 @@ window.__ModuleLoader__.load({
       const api = familyOrderApi()
       if (api === undefined) return null
       try {
-        const ordered = api.orderGroups(groups)
+        let ordered
+        let authoritative = false
+        if (typeof api.presentation === 'function') {
+          const shared = api.presentation()
+          if (Array.isArray(shared)) {
+            ordered = shared
+            authoritative = true
+          }
+        }
+        if (ordered === undefined) ordered = api.orderGroups(groups)
         if (!Array.isArray(ordered)) return null
         const result = []
         for (const entry of ordered) {
@@ -761,15 +908,41 @@ window.__ModuleLoader__.load({
               group,
               model,
               display: typeof choice.display === 'string' && choice.display !== '' ? choice.display : modelName(model),
+              balance: typeof choice.balance === 'string' ? choice.balance : undefined,
             })
           }
           if (choices.length > 0) result.push({ family, choices })
         }
-        return result.length > 0 ? result : null
+        return authoritative ? result : (result.length > 0 ? result : null)
       } catch {
         // A broken or stale picker API must never break the roster panel.
         return null
       }
+    }
+
+    /** Provider groups reconstructed from the family picker's live choice list. */
+    function groupsOfFamilyView(families) {
+      if (!Array.isArray(families)) return []
+      const byId = new Map()
+      for (const entry of families) {
+        for (const choice of Array.isArray(entry?.choices) ? entry.choices : []) {
+          const group = choice?.group
+          const model = choice?.model
+          if (group === null || group === undefined || typeof group !== 'object') continue
+          if (model === null || model === undefined || typeof model !== 'object') continue
+          const id = typeof group.id === 'string' ? group.id : ''
+          if (id === '') continue
+          let target = byId.get(id)
+          if (target === undefined) {
+            target = { ...group, models: [] }
+            byId.set(id, target)
+          }
+          if (typeof model.id === 'string' && !target.models.some(item => item.id === model.id)) {
+            target.models.push(model)
+          }
+        }
+      }
+      return [...byId.values()]
     }
 
     /**
@@ -1763,11 +1936,13 @@ window.__ModuleLoader__.load({
         ? config.fetch
         : (typeof fetch === 'function' ? fetch : undefined)
 
-      let state = { balances: {}, account: '' }
+      let state = { balances: {}, account: '', tokensAnywhere: null, usdCnyRate: undefined }
       let relayAt = {}
       let accountAt
+      let tokensAnywhereAt
       let relayInFlight
       let accountInFlight
+      let tokensAnywhereInFlight
       let relayQueued = new Set()
       let idleWaiters = []
       let disposed = false
@@ -1785,7 +1960,8 @@ window.__ModuleLoader__.load({
       }
 
       function resolveIdle() {
-        if (relayInFlight !== undefined || accountInFlight !== undefined || relayQueued.size > 0) return
+        if (relayInFlight !== undefined || accountInFlight !== undefined
+          || tokensAnywhereInFlight !== undefined || relayQueued.size > 0) return
         const waiters = idleWaiters
         idleWaiters = []
         for (const resolve of waiters) {
@@ -1798,7 +1974,8 @@ window.__ModuleLoader__.load({
       }
 
       function whenIdle() {
-        if (relayInFlight === undefined && accountInFlight === undefined && relayQueued.size === 0) {
+        if (relayInFlight === undefined && accountInFlight === undefined
+          && tokensAnywhereInFlight === undefined && relayQueued.size === 0) {
           return Promise.resolve()
         }
         return new Promise(resolve => { idleWaiters.push(resolve) })
@@ -1875,6 +2052,47 @@ window.__ModuleLoader__.load({
         accountInFlight = runAccount(account, locale)
       }
 
+      function requestTokensAnywhere(at) {
+        if (disposed) return
+        if (tokensAnywhereAt !== undefined && at - tokensAnywhereAt < ttlMs) return
+        if (tokensAnywhereInFlight !== undefined) return
+        tokensAnywhereInFlight = runTokensAnywhere()
+      }
+
+      async function runTokensAnywhere() {
+        await Promise.resolve()
+        let body = null
+        try {
+          if (fetchFn !== undefined) {
+            const response = await fetchFn('api/tokens-anywhere/state', {
+              headers: { accept: 'application/json' },
+              cache: 'no-store',
+            })
+            if (response !== null && response !== undefined && response.ok === true && typeof response.json === 'function') {
+              body = await response.json()
+            }
+          }
+        } catch {
+          body = null
+        }
+        try {
+          const settleAt = now()
+          tokensAnywhereAt = settleAt
+          const parsed = tokensAnywhereStateOf(body)
+          if (parsed !== undefined) {
+            const changed = !sameBalanceEntry(state.tokensAnywhere, parsed.entry)
+              || state.usdCnyRate !== parsed.usdCnyRate
+            if (changed) {
+              state = { ...state, tokensAnywhere: parsed.entry, usdCnyRate: parsed.usdCnyRate }
+              notify()
+            }
+          }
+        } finally {
+          tokensAnywhereInFlight = undefined
+          resolveIdle()
+        }
+      }
+
       async function runAccount(account, locale) {
         await Promise.resolve()
         try {
@@ -1913,6 +2131,7 @@ window.__ModuleLoader__.load({
           : 'zh-CN'
         const ids = []
         let wantsAccount = false
+        let wantsTokensAnywhere = false
         for (const group of list) {
           if (group === null || group === undefined || typeof group !== 'object') continue
           const id = typeof group.id === 'string' ? group.id : ''
@@ -1921,9 +2140,15 @@ window.__ModuleLoader__.load({
             wantsAccount = true
             continue
           }
+          if (HIDDEN_BALANCE_PROVIDERS.has(id)) continue
+          if (isTokensAnywhereProvider(id)) {
+            wantsTokensAnywhere = true
+            continue
+          }
           if (!ids.includes(id)) ids.push(id)
         }
         requestRelay(ids, at)
+        if (wantsTokensAnywhere) requestTokensAnywhere(at)
         if (wantsAccount) requestAccount(locale, at, opts === null || opts === undefined ? undefined : opts.accountFace)
         return whenIdle()
       }
@@ -2179,6 +2404,7 @@ window.__ModuleLoader__.load({
       const visible = validSession && !isChild && mixedRouteSelected(selection)
 
       const [query, setQuery] = React.useState('')
+      const [, setPresentationTick] = React.useState(0)
       const searchRef = React.useRef(null)
       const crewRef = React.useRef(null)
       const writerRef = React.useRef(null)
@@ -2190,6 +2416,12 @@ window.__ModuleLoader__.load({
       const catalog = React.useSyncExternalStore(catalogStore.subscribe, catalogStore.getSnapshot)
       const balanceStore = balanceStoreFor(remote)
       const balanceState = React.useSyncExternalStore(balanceStore.subscribe, balanceStore.getSnapshot)
+      React.useEffect(() => {
+        if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return undefined
+        const onChange = () => setPresentationTick(value => value + 1)
+        window.addEventListener('dsh-model-picker-presentation-changed', onChange)
+        return () => window.removeEventListener('dsh-model-picker-presentation-changed', onChange)
+      }, [])
 
       const catalogGroups = catalog.groups
       let totalModels = 0
@@ -2244,6 +2476,7 @@ window.__ModuleLoader__.load({
       // family grouping/order/display names of the model list the user just
       // used; with the shipped selector (no API) it stays provider-grouped.
       const familyView = familyViewOf(groups)
+      const syncedGroups = familyView !== null ? groupsOfFamilyView(familyView) : groups
       const chiefName = familyView !== null && chief !== undefined
         ? (() => {
           for (const entry of familyView) {
@@ -2254,10 +2487,10 @@ window.__ModuleLoader__.load({
         })()
         : chiefNameOf(catalogGroups, chief)
       const activeQuery = showSearch ? query : ''
-      const filteredGroups = filterGroups(groups, activeQuery)
+      const filteredGroups = filterGroups(syncedGroups, activeQuery)
       const filteredFamilies = familyView !== null ? filterFamilies(familyView, activeQuery) : null
       const hasVisibleRows = filteredFamilies !== null ? filteredFamilies.length > 0 : filteredGroups.length > 0
-      const groupsEmpty = groups.length === 0
+      const groupsEmpty = syncedGroups.length === 0
       const loading = catalog.status === 'loading' || catalog.status === 'idle'
       const catalogFailed = catalog.status === 'error'
       const staleHint = catalog.status === 'ready' && catalog.error !== null && groups.length > 0
@@ -2279,7 +2512,7 @@ window.__ModuleLoader__.load({
       // provider, or hidden as non-chat entries). Only computed once the catalog has
       // actually loaded; during the first load or a hard error we cannot tell what is
       // missing, so a failed/loading catalog never labels the mix as orphaned.
-      const orphans = catalog.status === 'ready' ? orphanModels(mix, groups) : []
+      const orphans = catalog.status === 'ready' ? orphanModels(mix, syncedGroups) : []
 
       const onSearchKeyDown = event => {
         if (event === null || event === undefined) return
@@ -2451,6 +2684,9 @@ window.__ModuleLoader__.load({
         const rowTitle = picked !== undefined
           ? (multiStop ? t('rowTitleRemoveEffort', { id: idText }) : t('rowTitleRemove', { id: idText }))
           : t('rowTitleAdd', { id: idText })
+        const rowBalanceNote = typeof rowBalance === 'string' && rowBalance !== ''
+          ? groupBalanceNote(group, balanceState)
+          : ''
         const onRowKeyDown = event => {
           if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
           if (picked === undefined || stops.length <= 1 || lock) return
@@ -2506,7 +2742,10 @@ window.__ModuleLoader__.load({
             }, picked !== undefined ? '\u2713' : ''),
             h('span', { className: 'mcName' }, name),
             typeof rowBalance === 'string' && rowBalance !== ''
-              ? h('span', { className: 'mcRowBalance' }, rowBalance)
+              ? h('span', {
+                className: 'mcRowBalance',
+                title: rowBalanceNote === '' ? undefined : rowBalanceNote,
+              }, rowBalance)
               : null,
             isChief ? h('span', { className: 'mcChief' }, t('chiefBadge')) : null),
           // The effort slider only appears for a ticked model that advertises more
@@ -2614,14 +2853,18 @@ window.__ModuleLoader__.load({
               choice.group,
               choice.model,
               choice.display,
-              groupBalanceText(choice.group, balanceState),
+              typeof choice.balance === 'string' ? choice.balance : groupBalanceText(choice.group, balanceState),
             ))))
           : filteredGroups.map(group => {
             const balanceText = groupBalanceText(group, balanceState)
+            const balanceNote = groupBalanceNote(group, balanceState)
             return h('div', { key: group.id, className: 'mcGroupBlock' },
               h('div', { className: 'mcGroup' },
                 h('span', { className: 'mcGroupName', title: prettyGroupName(group) }, prettyGroupName(group)),
-                balanceText === '' ? null : h('span', { className: 'mcBalance' }, balanceText)),
+                balanceText === '' ? null : h('span', {
+                  className: 'mcBalance',
+                  title: balanceNote === '' ? undefined : balanceNote,
+                }, balanceText)),
               modelsOf(group).map(model => renderModel(group, model)))
           }),
         orphans.length === 0
@@ -2694,6 +2937,8 @@ window.__ModuleLoader__.load({
         accountBalanceText,
         accountLocaleOf,
         groupBalanceText,
+        groupBalanceNote,
+        formatBalance,
         InlineEffortHost,
         EffortSelect,
       },

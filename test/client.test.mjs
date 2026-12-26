@@ -997,6 +997,7 @@ check('prettyGroupName maps known providers, account suffixes and unknown names'
   assert.equal(internals.prettyGroupName({ id: 'cephalon', name: 'Cephalon' }), '端脑云')
   assert.equal(internals.prettyGroupName({ id: 'cephalon-cloud', name: 'Cephalon Cloud' }), '端脑云')
   assert.equal(internals.prettyGroupName({ id: 'openai' }), 'OpenAI')
+  assert.equal(internals.prettyGroupName({ id: 'xai', name: 'xAI (Grok)' }), 'xAI')
   assert.equal(internals.prettyGroupName({ id: 'acme', name: 'Acme AI' }), 'Acme AI')
   assert.equal(internals.prettyGroupName({ id: 'Acme', name: '  ' }), 'Acme')
   assert.equal(internals.prettyGroupName({ id: 'acme', name: 'Acme Account' }), 'Acme')
@@ -1009,7 +1010,15 @@ check('balanceTextOf renders relay balances and rejects non-ok entries', () => {
   assert.equal(internals.balanceTextOf({ status: 'ok', amount: 9.53, currency: 'CNY' }), '¥9.53')
   assert.equal(internals.balanceTextOf({ status: 'ok', amount: '12.5', currency: 'USD' }), '$12.50')
   assert.equal(internals.balanceTextOf({ status: 'ok', amount: 0, currency: 'USD' }), '$0.00')
-  assert.equal(internals.balanceTextOf({ status: 'ok', amount: 1, currency: 'EUR' }), '1.00')
+  assert.equal(internals.balanceTextOf({ status: 'ok', amount: 1, currency: 'EUR' }), 'EUR 1.00')
+  assert.equal(internals.balanceTextOf({ status: 'ok', amount: '12.5', currency: 'USD' }, 7.2), '¥90.00')
+  assert.equal(internals.balanceTextOf({ status: 'ok', amount: 0.04, currency: 'USD', usdCnyRate: 8 }), '¥0.32')
+  assert.equal(internals.balanceTextOf({ status: 'ok', amount: 375, currency: 'CREDITS' }), '375 积分')
+  assert.equal(internals.balanceTextOf({ status: 'ok', amount: 300, currency: 'REQUESTS', text: '300 次' }), '300 次')
+  assert.equal(internals.balanceTextOf({ status: 'ok', amount: 0.004, currency: 'CNY' }), '<¥0.01')
+  assert.equal(internals.balanceTextOf({ status: 'ok', amount: 1234.567, currency: 'CNY' }), '¥1,234.56')
+  assert.equal(internals.balanceTextOf({ status: 'ok', amount: -0.004, currency: 'CNY' }), '-¥0.01')
+  assert.equal(internals.balanceTextOf({ status: 'ok', amount: -5.678, currency: 'USD' }), '-$5.68')
   assert.equal(internals.balanceTextOf({ status: 'error', amount: 9.53, currency: 'CNY' }), '')
   assert.equal(internals.balanceTextOf({ status: 'ok', amount: 'not-a-number', currency: 'CNY' }), '')
   assert.equal(internals.balanceTextOf({ status: 'ok', currency: 'CNY' }), '')
@@ -1065,6 +1074,22 @@ check('groupBalanceText only uses the account balance for deepseek-account', () 
   assert.equal(internals.groupBalanceText({ id: 'missing' }, state), '')
   assert.equal(internals.groupBalanceText(null, state), '')
   assert.equal(internals.groupBalanceText({ id: 'cephalon' }, null), '')
+
+  const shared = {
+    balances: { google: { status: 'ok', amount: 1.25, currency: 'USD' } },
+    tokensAnywhere: { status: 'ok', amount: 0.04, currency: 'USD', usdCnyRate: 8, note: 'Tokens Anywhere 共享钱包' },
+    usdCnyRate: 8,
+    account: '',
+  }
+  assert.equal(internals.groupBalanceText({ id: 'tokens-anywhere-gemini' }, shared), '¥0.32', 'all TA variants share one wallet')
+  assert.equal(internals.groupBalanceText({ id: 'tokens-anywhere' }, shared), '¥0.32')
+  assert.equal(internals.groupBalanceText({ id: 'tokens-anywhere-deepseek' }, shared), '¥0.32')
+  assert.equal(internals.groupBalanceText({ id: 'google' }, shared), '¥10.00', 'the TA state rate converts other USD rows')
+  assert.equal(internals.groupBalanceText({ id: 'github-copilot' }, {
+    balances: { 'github-copilot': { status: 'ok', amount: 200, currency: 'REQUESTS', text: '200 次' } },
+  }), '', 'GitHub Copilot stays hidden, matching the account settings page')
+  assert.equal(internals.groupBalanceNote({ id: 'tokens-anywhere-gemini' }, shared), 'Tokens Anywhere 共享钱包')
+  assert.equal(internals.groupBalanceNote({ id: 'google' }, shared), '')
 })
 
 // ---------------------------------------------------------------------------
@@ -2185,6 +2210,47 @@ await checkAsync('balance: relay skips model-crew/deepseek-account, account only
   assert.equal(accountCalls.length, 3, 'a failed account read must not be retried within the TTL')
 })
 
+await checkAsync('balance: Tokens Anywhere variants read one shared wallet, Copilot is skipped, USD rows get the rate', async () => {
+  const clock = makeClock(0)
+  let mode = 'ok'
+  const fetchFn = makeRelayFetch(url => {
+    if (mode === 'fail') return { ok: false, body: {} }
+    if (url === 'api/tokens-anywhere/state') {
+      return { ok: true, body: { state: { balance: { available: 0.04 }, money: { currency: 'USD', cnyRate: 8 } } } }
+    }
+    return { ok: true, body: { balances: { google: { status: 'ok', amount: 1.25, currency: 'USD' } } } }
+  })
+  const store = internals.createBalanceStore({ remote: {}, fetch: fetchFn, now: clock.now })
+  const groups = [
+    { id: 'tokens-anywhere-deepseek' },
+    { id: 'tokens-anywhere-gemini' },
+    { id: 'github-copilot' },
+    { id: 'google' },
+  ]
+  await store.ensure(groups, { locale: 'zh-CN' })
+  const urls = fetchFn.calls.map(call => call.url)
+  assert.ok(urls.includes('api/tokens-anywhere/state'), 'the shared TA wallet comes from its state endpoint')
+  assert.ok(urls.some(url => url === `api/dsh-account-balance-rows/balances?providers=${encodeURIComponent('google')}`), 'only non-TA, non-hidden ids hit the relay')
+  assert.ok(!urls.some(url => url.includes('tokens-anywhere-') || url.includes('github-copilot')))
+  const state = store.getSnapshot()
+  assert.equal(state.balances.google.amount, 1.25)
+  assert.equal(state.tokensAnywhere.amount, 0.04)
+  assert.equal(state.usdCnyRate, 8)
+  assert.equal(internals.groupBalanceText({ id: 'tokens-anywhere-gemini' }, state), '¥0.32')
+  assert.equal(internals.groupBalanceText({ id: 'tokens-anywhere-deepseek' }, state), '¥0.32')
+  assert.equal(internals.groupBalanceText({ id: 'google' }, state), '¥10.00')
+  assert.equal(internals.groupBalanceText({ id: 'github-copilot' }, state), '')
+  // Within the TTL the TA state read is not repeated either.
+  const before = fetchFn.calls.length
+  await store.ensure([{ id: 'tokens-anywhere-gemini' }], { locale: 'zh-CN' })
+  assert.equal(fetchFn.calls.length, before)
+  // A failed TA state read keeps the previous wallet.
+  mode = 'fail'
+  clock.advance(60001)
+  await store.ensure([{ id: 'tokens-anywhere-gemini' }], { locale: 'zh-CN' })
+  assert.equal(store.getSnapshot().tokensAnywhere.amount, 0.04, 'a failed state read keeps the cached wallet')
+})
+
 await checkAsync('balance: traced remote.account (throws without inject) still works through accountFace', async () => {
   const clock = makeClock(0)
   const fetchFn = makeRelayFetch(() => ({ ok: true, body: { balances: { cephalon: { status: 'ok', amount: 2, currency: 'CNY' } } } }))
@@ -2531,12 +2597,21 @@ const realFetch = globalThis.fetch
 const relayRequests = []
 globalThis.fetch = async (url, init) => {
   relayRequests.push({ url, init })
+  if (url === 'api/tokens-anywhere/state') {
+    return {
+      ok: true,
+      json: async () => ({
+        state: { balance: { available: 0.04 }, money: { currency: 'USD', cnyRate: 8 } },
+      }),
+    }
+  }
   return {
     ok: true,
     json: async () => ({
       balances: {
         cephalon: { status: 'ok', amount: 8.5, currency: 'CNY' },
         google: { status: 'ok', amount: 1.25, currency: 'USD' },
+        openai: { status: 'ok', amount: 0, currency: 'USD', note: '静态值（来自本地配置，非实时查询）' },
       },
     }),
   }
@@ -2722,6 +2797,36 @@ try {
       const vertical = press(runtime, 'deepseek-v4-pro', 'ArrowDown')
       assert.equal(vertical.preventCount, 0)
       assert.equal(ui.calls.length, 0)
+    } finally {
+      runtime.unmount()
+    }
+  })
+
+  await checkAsync('component: TA variants share one balance, USD converts with the TA rate, Copilot/notes follow the account page', async () => {
+    const groups = [
+      { id: 'tokens-anywhere-deepseek', name: 'Tokens Anywhere · DeepSeek', models: [{ id: 'deepseek-v4-pro', name: 'DeepSeek V4 Pro' }] },
+      { id: 'tokens-anywhere-gemini', name: 'Tokens Anywhere · Gemini', models: [{ id: 'gemini-4-neon', name: 'Gemini 4 Neon' }] },
+      { id: 'openai', name: 'OpenAI', models: [{ id: 'gpt-6.2-astra', name: 'GPT-6.2 Astra' }] },
+      { id: 'github-copilot', name: 'GitHub Copilot', models: [{ id: 'gpt-4o', name: 'GPT-4o' }] },
+    ]
+    const ownRemote = { models: { catalog: async () => ({ ok: true, value: { groups, failures: [] } }) } }
+    const ownCatalog = internals.catalogStoreFor(ownRemote)
+    await ownCatalog.ensure()
+    const ownBalance = internals.balanceStoreFor(ownRemote)
+    await ownBalance.ensure(ownCatalog.getSnapshot().groups, { locale: 'zh-CN' })
+    const ui = makeUiForm([])
+    const runtime = await mountCrew(ui.form, { remote: ownRemote })
+    try {
+      const tree = runtime.tree
+      const spans = findAll(tree, node => node.type === 'span' && node.props.className === 'mcBalance')
+      assert.deepEqual(
+        spans.map(textOf),
+        ['¥0.32', '¥0.32', '¥0.00'],
+        'TA variants share one wallet; USD rows convert with the TA rate; Copilot shows no balance',
+      )
+      assert.equal(spans[0].props.title, undefined, 'a plain balance carries no hover note')
+      assert.equal(spans[2].props.title, '静态值（来自本地配置，非实时查询）', 'a static placeholder exposes its note')
+      assert.equal(rowModels(tree).length, 4, 'hiding the Copilot balance keeps its model row')
     } finally {
       runtime.unmount()
     }
