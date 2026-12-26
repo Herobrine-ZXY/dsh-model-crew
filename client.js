@@ -202,8 +202,8 @@ window.__ModuleLoader__.load({
     }
 
     const CSS = [
-      '.mcCrew{display:flex;flex-direction:column;gap:4px;min-width:0;min-height:0;max-height:min(420px,60vh);',
-      'overflow-y:auto;overscroll-behavior:contain;padding:6px 0 2px;margin-top:4px;',
+      '.mcCrew{display:flex;flex-direction:column;gap:4px;min-width:0;min-height:0;',
+      'overflow:visible;padding:6px 0 2px;margin-top:4px;',
       'border-top:.5px solid var(--dsw-alias-border-l2)}',
       '.mcHead{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;padding:2px 8px}',
       '.mcHeadTitle{display:inline-flex;align-items:center;gap:6px;min-width:0;overflow:hidden;',
@@ -324,6 +324,7 @@ window.__ModuleLoader__.load({
         if (Array.isArray(entry.models)) {
           for (const item of entry.models) {
             if (item === null || item === undefined || typeof item !== 'object') continue
+            if (item.provider === MIXED_PROVIDER) continue
             models.push({
               provider: typeof item.provider === 'string' ? item.provider : '',
               model: typeof item.model === 'string' ? item.model : '',
@@ -365,6 +366,7 @@ window.__ModuleLoader__.load({
         const provider = typeof item.provider === 'string' ? item.provider : ''
         const model = typeof item.model === 'string' ? item.model : ''
         if (provider === '' || model === '') continue
+        if (provider === MIXED_PROVIDER) continue
         mix.push({ provider, model, effort: typeof item.effort === 'string' ? item.effort : '' })
       }
       return mix
@@ -464,6 +466,7 @@ window.__ModuleLoader__.load({
       const provider = typeof entry.provider === 'string' ? entry.provider : ''
       const model = typeof entry.model === 'string' ? entry.model : ''
       if (provider === '' || model === '') return sessions
+      if (selected && provider === MIXED_PROVIDER) return sessions
       const effort = typeof entry.effort === 'string' ? entry.effort : ''
       const base = normalizeSessions(sessions)
       const route = routeKey(provider, model)
@@ -904,6 +907,7 @@ window.__ModuleLoader__.load({
             const model = choice.model
             if (group === null || group === undefined || typeof group !== 'object') continue
             if (model === null || model === undefined || typeof model !== 'object') continue
+            if (isMixedRoute(group)) continue
             choices.push({
               group,
               model,
@@ -931,7 +935,7 @@ window.__ModuleLoader__.load({
           if (group === null || group === undefined || typeof group !== 'object') continue
           if (model === null || model === undefined || typeof model !== 'object') continue
           const id = typeof group.id === 'string' ? group.id : ''
-          if (id === '') continue
+          if (id === '' || id === MIXED_PROVIDER) continue
           let target = byId.get(id)
           if (target === undefined) {
             target = { ...group, models: [] }

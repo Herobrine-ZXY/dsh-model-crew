@@ -387,6 +387,11 @@ check('static: the panel never handles menu close keys or close callbacks', () =
   assert.ok(!/onCrewClick|onOutsideClick|onDismiss/.test(CODE))
 })
 
+check('static: the mixed panel leaves scrolling to the host menu', () => {
+  assert.ok(!/\.mcCrew\{[\s\S]{0,300}?overflow-y\s*:\s*auto/.test(CODE), 'inner scrollbar is removed')
+  assert.ok(!/\.mcCrew\{[\s\S]{0,300}?max-height\s*:/.test(CODE), 'inner height cap is removed')
+})
+
 check('static: required mount point / switch / a11y / cache contracts are present', () => {
   const required = [
     ['window.__dshCodexEffortSlider', /window\.__dshCodexEffortSlider/],
@@ -930,6 +935,39 @@ check('familyViewOf consumes the family-picker ordering API and falls back safel
     assert.equal(internals.familyViewOf(CATALOG), null, 'empty/malformed families fall back')
     globalThis.window.__dshModelFamilyPicker = { version: 1 }
     assert.equal(internals.familyViewOf(CATALOG), null, 'missing orderGroups falls back')
+  } finally {
+    if (had) globalThis.window.__dshModelFamilyPicker = previous
+    else delete globalThis.window.__dshModelFamilyPicker
+  }
+})
+
+check('the mixed pseudo-route is never offered as a crew member', () => {
+  const base = [S('s1', [M('model-crew', 'mixed'), M('p', 'm')])]
+  assert.deepEqual(internals.mixOfEntries(base, 's1'), [M('p', 'm')])
+  const empty = []
+  assert.equal(internals.withModel(empty, 's1', M('model-crew', 'mixed'), true), empty)
+  const config = { sessions: [{ sessionId: 's1', models: [
+    { provider: 'model-crew', model: 'mixed', effort: '' },
+    { provider: 'p', model: 'm', effort: '' },
+  ] }] }
+  assert.deepEqual(host.mixOf(config, 's1').map(item => item.key), ['p/m'])
+
+  const had = Object.prototype.hasOwnProperty.call(globalThis.window, '__dshModelFamilyPicker')
+  const previous = globalThis.window.__dshModelFamilyPicker
+  try {
+    globalThis.window.__dshModelFamilyPicker = {
+      version: 3,
+      orderGroups: () => [],
+      presentation: () => [
+        { family: 'DeepSeek', choices: [
+          { group: CATALOG[0], model: CATALOG[0].models[0], display: 'DeepSeek V4 Pro - DeepSeek Account' },
+          { group: CATALOG[3], model: CATALOG[3].models[0], display: '混合模型' },
+        ] },
+      ],
+    }
+    const view = internals.familyViewOf(CATALOG)
+    assert.equal(view.length, 1)
+    assert.deepEqual(view[0].choices.map(choice => choice.model.id), ['deepseek-v4-pro'])
   } finally {
     if (had) globalThis.window.__dshModelFamilyPicker = previous
     else delete globalThis.window.__dshModelFamilyPicker

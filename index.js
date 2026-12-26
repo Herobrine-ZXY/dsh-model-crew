@@ -203,6 +203,7 @@ export function mixOf(config, sessionId) {
     const provider = typeof item.provider === 'string' ? item.provider.trim() : ''
     const model = typeof item.model === 'string' ? item.model.trim() : ''
     if (provider === '' || model === '') continue
+    if (provider === PSEUDO_PROVIDER) continue
     const key = `${provider}/${model}`
     if (seen.has(key)) continue
     seen.add(key)
